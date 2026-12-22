@@ -1,0 +1,136 @@
+// 絵はすべてここで描く(画像ファイルは使わない)。座標は 100×100 の枠。
+(function () {
+  'use strict';
+  const INK = '#1a1433';
+  const P = (c, d, fill, lw, stroke) => { const p = new Path2D(d); if (fill) { c.fillStyle = fill; c.fill(p); } if (lw !== 0) { c.lineWidth = lw || 4; c.strokeStyle = stroke || INK; c.stroke(p); } };
+  const O = (c, x, y, r, fill, lw, ry) => { c.beginPath(); c.ellipse(x, y, r, ry || r, 0, 0, 7); if (fill) { c.fillStyle = fill; c.fill(); } if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); } };
+  const eyes = (c, x, y, gap, r, col) => { O(c, x - gap, y, r, col || INK); O(c, x + gap, y, r, col || INK); };
+  const angry = (c, x, y, g, s) => P(c, `M${x - g - s} ${y - s}L${x - g + s} ${y}M${x + g + s} ${y - s}L${x + g - s} ${y}`, null, 4);
+  function star(c, x, y, r, fill, lw) { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .48 : r; d += (i ? 'L' : 'M') + (x + Math.cos(a) * q) + ' ' + (y + Math.sin(a) * q); } P(c, d + 'Z', fill, lw); }
+  function gift(c, x, y, s, box, ribbon) {
+    P(c, `M${x - s} ${y - s * .6}h${s * 2}v${s * 1.5}h${-s * 2}z`, box); P(c, `M${x - s * .22} ${y - s * .6}h${s * .44}v${s * 1.5}h${-s * .44}z`, ribbon, 0);
+    P(c, `M${x - s * 1.12} ${y - s * .75}h${s * 2.24}v${s * .45}h${-s * 2.24}z`, box); P(c, `M${x - s * .22} ${y - s * .75}h${s * .44}v${s * .45}h${-s * .44}z`, ribbon, 0);
+    P(c, `M${x} ${y - s * .75}q${-s * .9} ${-s * .75} ${-s * .75} ${-s * .1}q${s * .3} ${s * .2} ${s * .75} ${s * .1}q${s * .9} ${-s * .75} ${s * .75} ${-s * .1}q${-s * .3} ${s * .2} ${-s * .75} ${s * .1}`, ribbon, 3);
+  }
+  const ART = {
+    santa(c) {
+      P(c, 'M10 66q-7 18 6 24M90 66q7 18-6 24', null, 10); P(c, 'M10 66q-7 18 6 24M90 66q7 18-6 24', null, 5, '#ffd45e');
+      O(c, 26, 42, 17, '#b98350', 4); O(c, 74, 44, 14, '#b98350', 4);
+      P(c, 'M29 34C28 14 44 4 60 8c14 3 20 14 21 24l-9-6 1 12z', '#e8333f');
+      O(c, 81, 33, 7, '#fff', 4);
+      O(c, 50, 44, 20, '#ffd9b8', 4);
+      P(c, 'M29 46c-6 22 8 34 21 34s27-12 21-34c-3 8-9 8-12 6-4 5-14 5-18 0-3 2-9 2-12-6z', '#fff');
+      P(c, 'M28 30q22-10 44 0 6 3 3 8-2 4-7 2-18-7-36 0-5 2-7-2-3-5 3-8z', '#fff');
+      eyes(c, 50, 45, 8, 3.2); O(c, 50, 51, 4.5, '#ff9c86', 0); O(c, 36, 51, 3.5, '#ffb3a1', 0); O(c, 64, 51, 3.5, '#ffb3a1', 0);
+      P(c, 'M12 62q38 13 76 0 3 34-38 34T12 62z', '#d3202f'); P(c, 'M12 62q38 13 76 0', null, 9); P(c, 'M12 62q38 13 76 0', null, 4.5, '#ffd45e');
+      star(c, 50, 83, 9, '#ffd45e', 3); O(c, 28, 66, 7, '#2f8f57', 4); O(c, 72, 66, 7, '#2f8f57', 4);
+    },
+    soot(c) {
+      let d = ''; for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9, r = i % 2 ? 34 : 46; d += (i ? 'L' : 'M') + (50 + Math.cos(a) * r) + ' ' + (50 + Math.sin(a) * r); }
+      P(c, d + 'Z', '#54497a', 5); O(c, 36, 46, 11, '#fff'); O(c, 64, 46, 11, '#fff'); eyes(c, 50, 49, 13, 5); P(c, 'M40 66q10-8 20 0', null, 4);
+    },
+    bat(c) {
+      P(c, 'M38 50C28 24 14 24 2 34q8 4 8 14 8-3 12 6 8-3 14 8zM62 50c10-26 24-26 36-16q-8 4-8 14-8-3-12 6-8-3-14 8z', '#5bc4e8');
+      P(c, 'M32 34l4-16 9 10h10l9-10 4 16q8 34-18 40Q24 68 32 34z', '#9fe4f7'); eyes(c, 50, 44, 8, 4.5); P(c, 'M42 56h16l-4 7-4-6-4 6z', '#fff', 3);
+    },
+    snowman(c) {
+      O(c, 50, 68, 27, '#f4fbff', 5); O(c, 50, 36, 21, '#f4fbff', 5);
+      P(c, 'M28 24h44M36 24V7h28v17', '#3a2f63', 5); P(c, 'M36 19h28', null, 5, '#e8333f');
+      eyes(c, 50, 36, 8, 3.6); angry(c, 50, 31, 8, 5); P(c, 'M46 42l5 12 5-12z', '#ff8b2b', 3); P(c, 'M30 54q20 12 40 0', null, 9); P(c, 'M30 54q20 12 40 0', null, 5, '#e8333f');
+      O(c, 50, 72, 3); O(c, 50, 83, 3); P(c, 'M23 62L6 50M77 62l17-12', null, 5);
+    },
+    rocket(c) {
+      P(c, 'M36 20L20 6v26zM64 20L80 6v26z', '#ffb52e'); P(c, 'M32 12h36q8 46-18 82Q24 58 32 12z', '#ef5a4c'); P(c, 'M39 78q11 6 22 0-4 9-11 16-7-7-11-16z', '#fff', 4);
+      O(c, 40, 42, 9, '#fff', 3); O(c, 60, 42, 9, '#fff', 3); eyes(c, 50, 45, 10, 4); angry(c, 50, 32, 10, 6); P(c, 'M42 62h16', null, 4);
+    },
+    nut(c) {
+      P(c, 'M34 4h32v24H34z', '#2b2350'); P(c, 'M34 22h32', null, 5, '#ffd45e'); P(c, 'M30 28h40v26H30z', '#ffd9b8'); eyes(c, 50, 37, 9, 3.8); angry(c, 50, 32, 9, 4);
+      P(c, 'M36 45h28v11H36z', '#fff', 3); P(c, 'M43 45v11M50 45v11M57 45v11', null, 2);
+      P(c, 'M26 56h48v26H26z', '#3c7fd8'); P(c, 'M50 56v26', null, 4, '#ffd45e'); O(c, 20, 66, 8, '#3c7fd8', 4); O(c, 80, 66, 8, '#3c7fd8', 4); P(c, 'M31 82h15v13H31zM54 82h15v13H54z', '#2b2350');
+    },
+    box(c) {
+      P(c, 'M12 40h76v50H12z', '#8b4fd0'); P(c, 'M42 40h16v50H42z', '#ffd45e', 0); P(c, 'M6 22h88v20H6z', '#a566ea'); P(c, 'M42 22h16v20H42z', '#ffd45e', 0);
+      P(c, 'M50 22Q28-4 22 10q0 10 28 12Q72-4 78 10q0 10-28 12', '#ffd45e'); O(c, 32, 56, 8, '#fff', 3); O(c, 68, 56, 8, '#fff', 3); eyes(c, 50, 58, 18, 4);
+      P(c, 'M24 72h52l-6 11-7-8-7 8-6-8-6 8-7-8-7 8z', '#fff', 3);
+    },
+    boss0(c) {
+      O(c, 50, 64, 33, '#eef8ff', 3); O(c, 50, 30, 22, '#fff', 3); P(c, 'M30 14l5-12 8 8 7-10 7 10 8-8 5 12z', '#ffd45e', 3);
+      O(c, 41, 29, 4.5, '#ff3d57', 2); O(c, 59, 29, 4.5, '#ff3d57', 2); angry(c, 50, 24, 9, 6); P(c, 'M47 32l3 13 3-13z', '#ff8b2b', 2);
+      P(c, 'M34 44h32l-4 5-4-4-4 4-4-4-4 4-4-4-4 4z', INK, 2); P(c, 'M28 48q22 12 44 0l3 8q-25 13-50 0z', '#d3202f', 3);
+      P(c, 'M18 58L2 42m6 6L2 52M82 58l16-16m-6 6l6 4', null, 5); O(c, 50, 68, 3); O(c, 50, 79, 3); O(c, 32, 80, 7, '#cfe9fb', 0); O(c, 70, 74, 5, '#cfe9fb', 0);
+    },
+    boss1(c) {
+      P(c, 'M50 12V2', null, 4); O(c, 50, 4, 4, '#ff3d57', 2); P(c, 'M26 12h48v32H26z', '#9fb4c9', 3); O(c, 38, 26, 8, '#fff6a8', 3); O(c, 62, 26, 8, '#fff6a8', 3); eyes(c, 50, 27, 12, 3.5); angry(c, 50, 17, 12, 6);
+      P(c, 'M34 37h32M40 34v6M46 34v6M54 34v6M60 34v6', null, 2.5); P(c, 'M18 46h64v38H18z', '#d3202f', 3); P(c, 'M34 53h32v22H34z', '#ffd45e', 3); star(c, 50, 64, 9, '#fff', 2);
+      P(c, 'M18 50H5v26h9V62h4zM82 50h13v26h-9V62h-4z', '#9fb4c9', 3); O(c, 10, 80, 7, '#5b6f86', 3); O(c, 90, 80, 7, '#5b6f86', 3); P(c, 'M26 84h16v13H26zM58 84h16v13H58z', '#5b6f86', 3);
+    },
+    boss2(c) {
+      P(c, 'M36 26Q18 24 14 4M24 20L8 22M20 12l10-8M64 26Q82 24 86 4M76 20l16 2M80 12L70 4', null, 8); P(c, 'M36 26Q18 24 14 4M24 20L8 22M20 12l10-8M64 26Q82 24 86 4M76 20l16 2M80 12L70 4', null, 4, '#ffb52e');
+      P(c, 'M32 36L12 32l14 16zM68 36l20-4-14 16z', '#3b2d5e', 3); P(c, 'M30 32q20-14 40 0 6 22-4 44-6 18-16 18t-16-18q-10-22-4-44z', '#4c3a78', 3); O(c, 50, 78, 15, '#7a62b0', 3, 13);
+      O(c, 39, 46, 6, '#ff3d57', 2); O(c, 61, 46, 6, '#ff3d57', 2); O(c, 39, 46, 2, '#fff'); O(c, 61, 46, 2, '#fff'); angry(c, 50, 39, 11, 7); O(c, 50, 72, 7, '#59e0ff', 2.5); P(c, 'M42 85q8-5 16 0', null, 3);
+    },
+    boss3(c) {
+      P(c, 'M26 34L10 8l22 12zM74 34L90 8 68 20z', '#e9f7ff', 3); P(c, 'M10 96q2-42 40-42t40 42q-12-8-20 0-10-8-20 0-10-8-20 0-8-8-20 0z', '#273a8c', 3);
+      P(c, 'M22 38q4-26 28-26t28 26q0 28-28 32-28-4-28-32z', '#79c9f2', 3); P(c, 'M24 26l8-18 9 11 9-17 9 17 9-11 8 18z', '#ffd45e', 3); O(c, 50, 12, 3.5, '#ff3d57', 2);
+      P(c, 'M32 38l14 5-10 6zM68 38l-14 5 10 6z', '#fff', 2.5); eyes(c, 50, 44, 10, 2.5, '#d3202f'); P(c, 'M36 56q14-6 28 0l-4 7-4-4-6 5-6-5-4 4z', '#fff', 2.5);
+      P(c, 'M34 64l6 14 10 14 10-14 6-14q-16 10-32 0z', '#e9f7ff', 3);
+    },
+    // こうげき・ひろうもの
+    star(c) { star(c, 50, 52, 46, '#ffe27a', 6); star(c, 50, 52, 22, '#fff', 0); },
+    candy(c) { P(c, 'M34 92V40q0-22 20-22t20 20', null, 26); P(c, 'M34 92V40q0-22 20-22t20 20', null, 17, '#fff'); c.lineCap = 'butt'; c.setLineDash([13, 13]); P(c, 'M34 92V40q0-22 20-22t20 20', null, 17, '#e8333f'); c.setLineDash([]); c.lineCap = 'round'; },
+    snow(c) { O(c, 50, 50, 42, '#fff', 6); O(c, 60, 60, 24, '#cfeaff'); O(c, 38, 36, 9, '#fff'); },
+    bell(c) { O(c, 50, 84, 10, '#c98a12', 5); P(c, 'M50 10q30 4 30 40 0 18 10 30H10q10-12 10-30 0-36 30-40z', '#ffd45e', 6); P(c, 'M36 28q-7 10-6 26', null, 6, '#fff3b8'); P(c, 'M34 12q16 14 32 0', null, 9, '#e8333f'); },
+    bomb(c) { gift(c, 50, 58, 34, '#2f8f57', '#ff4d5e'); },
+    beam(c) { [['#7dffcf', 20], ['#7ad3ff', 40], ['#c79bff', 60]].forEach(([k, x]) => P(c, `M${x} 94Q${x - 10} 50 ${x + 6} 6h16q-16 44-6 88z`, k, 4)); },
+    deer(c) {
+      P(c, 'M36 30Q20 26 18 6M27 20l-14 2M64 30q16-4 18-24M73 20l14 2', null, 9); P(c, 'M36 30Q20 26 18 6M27 20l-14 2M64 30q16-4 18-24M73 20l14 2', null, 4.5, '#e0a75f');
+      P(c, 'M32 44l-20-6 12 16zM68 44l20-6-12 16z', '#b97a45', 4); P(c, 'M30 36q20-12 40 0 6 24-6 44-6 12-14 12t-14-12q-12-20-6-44z', '#b97a45', 4); O(c, 50, 74, 16, '#e8b985', 0, 14); eyes(c, 50, 50, 10, 4); O(c, 50, 68, 8, '#ff3d4d', 3); O(c, 47, 65, 2.5, '#fff');
+    },
+    cookie(c) { O(c, 50, 50, 41, '#d9984f', 6); [[34, 36], [62, 32], [50, 54], [30, 62], [68, 66]].forEach(([x, y]) => O(c, x, y, 6, '#6b3a1e')); },
+    cocoa(c) { P(c, 'M70 40q22 0 20 18T68 76', null, 9); P(c, 'M18 34h56v36q0 20-20 20H38q-20 0-20-20z', '#e8333f', 5); O(c, 46, 34, 28, '#7b4526', 5, 9); O(c, 38, 32, 8, '#fff', 3); O(c, 54, 33, 7, '#fff', 3); },
+    scarf(c) { P(c, 'M14 34q36 22 72 0l2 20q-38 22-76 0z', '#2f8f57', 5); P(c, 'M58 54l22-4 6 42H64z', '#3aae6b', 5); P(c, 'M62 70l20-3M63 82l21-3', null, 5, '#fff'); },
+    sock(c) { P(c, 'M36 24h32v34q0 34-34 34-20 0-20-16 0-14 22-16z', '#e8333f', 5); P(c, 'M30 10h44v18H30z', '#fff', 5); star(c, 30, 74, 8, '#ffd45e', 0); },
+    milk(c) { P(c, 'M26 10h48l-6 82H32z', '#eaf6ff', 5); P(c, 'M29 32h42l-4 56H33z', '#fff', 0); ART.heart(c, 50, 62, 15, 3); },
+    snack(c) { ART.cookie(c); },
+    heart(c, x, y, s, lw) { x = x || 50; y = y || 54; s = s || 38; P(c, `M${x} ${y + s * .85}Q${x - s * 1.4} ${y - s * .1} ${x - s * .85} ${y - s * .65}Q${x - s * .3} ${y - s} ${x} ${y - s * .3}Q${x + s * .3} ${y - s} ${x + s * .85} ${y - s * .65}Q${x + s * 1.4} ${y - s * .1} ${x} ${y + s * .85}Z`, '#ff5468', lw || 6); },
+    gem(c) { P(c, 'M50 8l32 30-32 54L18 38z', '#6be0ff', 7); P(c, 'M50 8L38 38l12 54M18 38h20L50 8M38 38h24', null, 4, '#d9f8ff'); },
+    gem2(c) { P(c, 'M50 8l32 30-32 54L18 38z', '#8df06a', 7); P(c, 'M50 8L38 38l12 54M18 38h20L50 8M38 38h24', null, 4, '#e6ffd9'); },
+    shot(c) { O(c, 50, 50, 44, '#fff', 0); O(c, 50, 50, 38, '#ff2f7d', 9); O(c, 50, 50, 19, '#fff'); },
+  };
+  const cache = {};
+  /** 絵を、画面の細かさに合わせて1度だけ描いておく。 */
+  function sprite(name, size, scale, white) {
+    const px = Math.ceil(size * scale), key = name + px + (white ? 'w' : '');
+    if (cache[key]) return cache[key];
+    const k = document.createElement('canvas'); k.width = k.height = px;
+    const c = k.getContext('2d'); c.lineJoin = c.lineCap = 'round'; c.setTransform(px / 108, 0, 0, px / 108, px * 4 / 108, px * 4 / 108); ART[name](c);
+    if (white) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.72)'; c.fillRect(0, 0, px, px); }
+    return (cache[key] = k);
+  }
+
+  const WORLDS = [
+    { name: 'ゆきの まち', sky: ['#1a2456', '#33407f'], deco: 'house' }, { name: 'もみの もり', sky: ['#0f2f3d', '#1f5a57'], deco: 'tree' },
+    { name: 'こおりの たに', sky: ['#133a5e', '#3a7fa3'], deco: 'ice' }, { name: 'まおうの そら', sky: ['#25123f', '#5c2352'], deco: 'cloud' },
+  ];
+  /** くり返しスクロールする背景。弾が見やすいよう、うすく描く。 */
+  function backdrop(world, W, H, scale, rand) {
+    const w = WORLDS[world], k = document.createElement('canvas'); k.width = W * scale; k.height = H * scale;
+    const c = k.getContext('2d'); c.scale(scale, scale); c.lineJoin = 'round';
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, w.sky[0]); g.addColorStop(.5, w.sky[1]); g.addColorStop(1, w.sky[0]); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 70; i++) c.fillRect(rand() * W, rand() * H, 1.5, 1.5);
+    const put = (x, y, f) => { for (const o of [-H, 0, H]) { c.save(); c.translate(x, y + o); f(); c.restore(); } };
+    const tone = (a) => 'rgba(255,255,255,' + a + ')', dark = 'rgba(8,8,32,.3)';
+    for (let i = 0; i < 17; i++) {
+      const side = i % 2, x = side ? W - rand() * 95 : rand() * 95, y = i * H / 17 + rand() * 20, s = .8 + rand() * .6;
+      put(x, y, () => {
+        c.scale(s, s);
+        if (w.deco === 'house') { P(c, 'M-26 0h52v34h-52z', dark, 0); P(c, 'M-34 4L0-26 34 4z', tone(.2), 0); P(c, 'M-14 10h10v12h-10zM5 10h10v12H5z', 'rgba(255,212,94,.5)', 0); }
+        else if (w.deco === 'tree') { P(c, 'M0-40l24 32H12l18 26H6v10H-6V18h-24l18-26h-12z', 'rgba(5,30,30,.42)', 0); P(c, 'M0-40l12 16q-12 6-24 0zM-15 2q15 8 30 0l4 6q-19 8-38 0z', tone(.2), 0); }
+        else if (w.deco === 'ice') { P(c, 'M-24 26L-10-18 0 26zM-4 26L10-36 26 26z', tone(.16), 0); P(c, 'M10-36L12 26H26z', tone(.12), 0); }
+        else { O(c, -18, 6, 18, dark); O(c, 6, -4, 24, dark); O(c, 28, 8, 16, dark); O(c, 6, -8, 18, tone(.05)); }
+      });
+    }
+    return k;
+  }
+  window.Art = { sprite, backdrop, WORLDS };
+})();

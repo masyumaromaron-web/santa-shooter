@@ -1,0 +1,219 @@
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id), W = Sim.W;
+  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false }, seen: false, last: 0 };
+  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(store, o, { set: Object.assign(store.set, o.set) }); } catch (e) { /* こわれていたら最初から */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 保存できなくても遊べる */ } };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RANK = ['やさしい', 'ふつう', 'おに'];
+  const recKey = (n) => (store.set.easy ? 'e' : '') + n;
+
+  // ---------- 画面の大きさ ----------
+  const view = $('view'), ctx = view.getContext('2d', { alpha: false });
+  let k = 1, H = 700, top = 0, back = null, backWorld = -1;
+  function resize() {
+    const vh = window.innerHeight, w = Math.min(window.innerWidth, vh * 360 / 560);
+    $('stagebox').style.width = w + 'px';
+    const h = $('stagebox').clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    k = w / W * dpr; view.width = Math.round(w * dpr); view.height = Math.round(h * dpr);
+    // 画面の上のくぼみ(ノッチ)の分だけ、戦う場所を下げる
+    const notch = (parseFloat(getComputedStyle($('hud')).paddingTop) || 8) - 8;
+    top = notch / w * W; H = Math.min(800, h / w * W - top); backWorld = -1;
+  }
+  const icon = (name, size) => { const c = document.createElement('canvas'), s = Art.sprite(name, size, 2); c.width = c.height = s.width; c.getContext('2d').drawImage(s, 0, 0); return c; };
+  function paintTo(c, name, size) { const s = Art.sprite(name, size, 2); c.width = c.height = s.width; c.getContext('2d').drawImage(s, 0, 0); }
+  function img(name, x, y, size, rot, white) {
+    const s = Art.sprite(name, size, k, white);
+    if (rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(s, -size / 2, -size / 2, size, size); ctx.restore(); } else ctx.drawImage(s, x - size / 2, y - size / 2, size, size);
+  }
+
+  // ---------- 進行 ----------
+  let S = null, screen = 'home', left = 0, prev = 0, scroll = 0, shake = 0, parts = [], rings = [], ending = 0, lvAt = 0;
+  const flakes = Array.from({ length: 34 }, () => ({ x: Math.random() * W, y: Math.random() * 800, r: 1 + Math.random() * 1.8, v: 30 + Math.random() * 50 }));
+  const open = () => document.querySelector('dialog[open]');
+  function show(name) {
+    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('hud').hidden = name !== 'play';
+    if (name !== 'play') { S = null; $('message').hidden = $('guide').hidden = true; Sound.bgm(false); }
+    if (name === 'home') home(); if (name === 'stages') stages();
+  }
+  const nextStage = () => { for (let i = 1; i <= Sim.STAGES; i++) if (!store.rec[recKey(i)]) return i; return Sim.STAGES; };
+  function home() { const n = nextStage(); $('go').textContent = 'しゅっぱつ！ ステージ ' + n; $('go').onclick = () => start(n); }
+  function stages() {
+    $('grid').innerHTML = '';
+    let box, was = -1;
+    for (let i = 1; i <= Sim.STAGES; i++) {
+      const r = Sim.rank(i), rec = store.rec[recKey(i)];
+      if (r !== was) { was = r; const h = document.createElement('h3'); h.textContent = RANK[r]; box = document.createElement('div'); box.className = 'cells'; $('grid').append(h, box); }
+      const b = document.createElement('button'); if (r === 2) b.className = 'oni';
+      b.innerHTML = i + '<small>' + (rec ? '★'.repeat(rec.stars) : '') + '</small>'; b.setAttribute('aria-label', 'ステージ ' + i + (rec ? ' ほし ' + rec.stars : '')); b.onclick = () => start(i); box.append(b);
+    }
+  }
+  function start(n) {
+    Sound.wake(); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    show('play'); resize();
+    S = Sim.create(n, { easy: store.set.easy, H }); parts = []; rings = []; ending = 0; left = 0; finger = null; shown = {};
+    $('guide').hidden = store.seen; store.last = n; setTimeout(() => { $('guide').hidden = true; }, 9000); say('ステージ ' + n, 1500); Sound.bgm(true); save();
+  }
+  let sayT;
+  function say(text, ms) { const m = $('message'); clearTimeout(sayT); m.hidden = true; void m.offsetWidth; m.textContent = text; m.hidden = false; sayT = setTimeout(() => { m.hidden = true; }, ms); }
+
+  // ---------- スキルえらび ----------
+  function pickSkill() {
+    finger = null;
+    $('pickTitle').textContent = S.t < .1 ? 'しゅっぱつの スキルを えらぼう' : 'レベルアップ！'; $('cards').innerHTML = '';
+    for (const id of S.choices) {
+      const isW = !!Sim.WEAPONS[id], lv = (isW ? S.w[id] : S.pas[id]) || 0, info = Sim.WEAPONS[id] || Sim.PASSIVES[id] || { name: 'おやつ' }, b = document.createElement('button'), t = document.createElement('span');
+      t.innerHTML = '<b>' + info.name + '<em>' + (id === 'snack' ? '' : lv ? 'Lv' + lv + '→' + (lv + 1) : 'NEW') + '</em></b><small>' + Sim.describe(id, lv) + '</small>';
+      if (lv) b.className = 'have'; b.dataset.id = id; b.append(icon(id, 52), t);
+      b.onclick = () => { if (performance.now() - lvAt < 350) return; if (Sim.choose(S, id)) { Sound.se('pick'); $('pick').close(); prev = 0; } };
+      $('cards').append(b);
+    }
+    $('reroll').textContent = 'えらびなおす(あと ' + S.rerolls + 'かい)'; $('reroll').disabled = !S.rerolls;
+    if (!$('pick').open) { lvAt = performance.now(); $('pick').showModal(); }
+  }
+  $('reroll').onclick = () => { if (Sim.reroll(S)) { Sound.se('pick'); pickSkill(); } };
+  $('pick').addEventListener('cancel', (e) => e.preventDefault()); $('result').addEventListener('cancel', (e) => e.preventDefault());
+
+  function pause() {
+    if (!S || S.state !== 'play' || open()) return;
+    finger = null; $('owned').innerHTML = '';
+    for (const id of [...Object.keys(S.w), ...Object.keys(S.pas)]) { const d = document.createElement('div'); d.append(icon(id, 40), 'Lv' + (S.w[id] || S.pas[id])); $('owned').append(d); }
+    $('paused').showModal();
+  }
+  $('pause').onclick = pause; $('resume').onclick = () => $('paused').close(); $('paused').addEventListener('close', () => { prev = 0; });
+  $('retry').onclick = () => start(S.stage); $('quit').onclick = () => { $('paused').close(); show('stages'); };
+
+  function finish() {
+    const win = S.state === 'win', n = S.stage, stars = S.hits === 0 ? 3 : S.hits <= 2 ? 2 : 1;
+    paintTo($('resultArt'), win ? 'santa' : 'boss' + ((n - 1) % 4), 116);
+    $('resultTitle').textContent = win ? 'プレゼントを まもった！' : 'おしい！';
+    $('resultStars').textContent = win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ''; $('resultStars').hidden = !win;
+    const pct = S.boss ? 'ボスの たいりょく のこり ' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまで あと ' + Math.ceil(Sim.LENGTH - S.t) + 'びょう';
+    $('resultText').textContent = 'たおした てき ' + S.kills + (win ? '　ダメージ ' + S.hits + 'かい' : '　' + pct);
+    if (win) { const old = store.rec[recKey(n)] || {}; store.rec[recKey(n)] = { stars: Math.max(stars, old.stars || 0), kills: Math.max(S.kills, old.kills || 0) }; save(); }
+    const more = win && n < Sim.STAGES; $('next').textContent = more ? 'つぎの ステージへ' : win ? 'もういちど あそぶ' : 'もういちど'; $('next').onclick = () => start(more ? n + 1 : n);
+    $('result').showModal();
+  }
+  $('toList').onclick = () => { $('result').close(); show('stages'); };
+
+  // ---------- 指でうごかす ----------
+  let finger = null;
+  view.addEventListener('pointerdown', (e) => {
+    Sound.wake(); if (!S || S.state !== 'play') return;
+    e.preventDefault(); finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; S.p.tx = S.p.x; S.p.ty = S.p.y;
+    if (view.setPointerCapture) try { view.setPointerCapture(e.pointerId); } catch (x) { /* なくても動く */ }
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (!finger || !S || e.pointerId !== finger.id) return;
+    // 指の動いた分だけ動く。指がサンタを隠さないよう、置く場所はどこでもよい
+    const u = W / view.clientWidth * 1.25; S.p.tx += (e.clientX - finger.x) * u; S.p.ty += (e.clientY - finger.y) * u; finger.x = e.clientX; finger.y = e.clientY;
+    S.p.tx = Math.min(W - 14, Math.max(14, S.p.tx)); S.p.ty = Math.min(S.H - 34, Math.max(60, S.p.ty));
+    if (!store.seen && S.t > 1) { store.seen = true; $('guide').hidden = true; save(); }
+  });
+  for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, (e) => { if (finger && e.pointerId === finger.id) finger = null; });
+  const keys = {};
+  addEventListener('keydown', (e) => { keys[e.key] = true; if (e.key === 'Escape' && !open()) { e.preventDefault(); pause(); } });
+  addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+  // ---------- 演出 ----------
+  const COLORS = { soot: '#8d80bd', bat: '#9fe4f7', snowman: '#fff', rocket: '#ff8a6b', nut: '#7fb0f5', box: '#c79bff' };
+  function burst(x, y, color, n, v) { if (parts.length > 170) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, s = v * (.4 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .35 + Math.random() * .3, r: 2 + Math.random() * 3, color }); } }
+  function events() {
+    for (const e of S.ev) {
+      if (e.k === 'pop') { burst(e.x, e.y, COLORS[e.type], e.type === 'box' ? 16 : 6, 130); rings.push({ x: e.x, y: e.y, r: e.r * 1.8, t: 0, c: '#fff' }); Sound.se('pop'); }
+      else if (e.k === 'blast') { rings.push({ x: e.x, y: e.y, r: e.r, t: 0, c: '#ffd45e', fill: true }); Sound.se('blast'); }
+      else if (e.k === 'fire') { if (e.id === 'star' || e.id === 'bell' || e.id === 'beam') Sound.se(e.id); }
+      else if (e.k === 'erase') burst(e.x, e.y, '#ffe27a', 2, 60);
+      else if (e.k === 'ouch') { shake = .35; burst(e.x, e.y, '#ff5468', 18, 190); Sound.se('ouch'); }
+      else if (e.k === 'shield') { rings.push({ x: e.x, y: e.y, r: 90, t: 0, c: '#7dffcf' }); Sound.se('shield'); }
+      else if (e.k === 'boss') { say(S.boss.name + '！', 1900); Sound.se('boss'); Sound.bgm(true, true); }
+      else if (e.k === 'angry') { shake = .3; say('おこったぞ！', 1100); Sound.se('boss'); }
+      else if (e.k === 'win') { shake = .6; for (let i = 0; i < 6; i++) burst(e.x + (Math.random() - .5) * 70, e.y + (Math.random() - .5) * 70, ['#ffd45e', '#ff5468', '#7dffcf'][i % 3], 20, 220); Sound.bgm(false); Sound.se('win'); }
+      else if (e.k === 'lose') { Sound.bgm(false); Sound.se('lose'); } else if (e.k === 'level') Sound.se('level'); else if (e.k === 'gem' || e.k === 'heart') Sound.se(e.k);
+    }
+    S.ev.length = 0;
+  }
+  let shown = {};
+  function hud() {
+    const p = S.p, set = (key, v, f) => { if (shown[key] !== v) { shown[key] = v; f(v); } };
+    set('hp', p.hp + '/' + p.max, () => { const h = $('hearts'); h.innerHTML = ''; h.setAttribute('aria-label', 'ハート ' + p.hp); for (let i = 0; i < p.max; i++) { const c = icon('heart', 21); if (i >= p.hp) c.className = 'off'; h.append(c); } });
+    set('lv', S.lv, (v) => { $('level').textContent = 'Lv ' + v; });
+    set('xp', Math.min(1, S.xp / S.need).toFixed(2), (v) => { $('xpBar').firstChild.style.transform = 'scaleX(' + v + ')'; });
+    set('boss', !!S.boss, (v) => { $('bossBox').hidden = !v; $('xpBar').hidden = v; if (v) $('bossName').textContent = S.boss.name; });
+    if (S.boss) set('bhp', Math.max(0, S.boss.hp / S.boss.max).toFixed(3), (v) => { document.querySelector('.boss i').style.transform = 'scaleX(' + v + ')'; });
+  }
+
+  // ---------- えがく ----------
+  function draw(dt, now) {
+    const world = S ? Math.floor((S.stage - 1) / 5) : 0;
+    if (backWorld !== world) { back = Art.backdrop(world, W, 800, k, Sim.rng(world + 5)); backWorld = world; }
+    scroll = (scroll + dt * (S && S.boss ? 26 : 46)) % 800;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    const full = view.height / k;
+    for (let y = scroll - 800; y < full; y += 800) ctx.drawImage(back, 0, y, W, 800.5);
+    if (S) {
+      if (shake > 0) { shake -= dt; if (!calm) ctx.translate((Math.random() - .5) * shake * 16, (Math.random() - .5) * shake * 16); }
+      ctx.translate(0, top); field(now);
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (const f of flakes) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.r * 9) * 8 * dt; if (f.y > full) { f.y = -4; f.x = Math.random() * W; } ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
+  }
+  function field(now) {
+    const p = S.p;
+    for (const l of S.lasers) {
+      const hot = l.t > l.warn;
+      if (!hot) { ctx.fillStyle = 'rgba(255,70,110,' + (.14 + .12 * Math.sin(l.t * 22)) + ')'; ctx.fillRect(l.x - l.w, -top, l.w * 2, S.H + 80 + top); ctx.fillStyle = '#ff5a7d'; ctx.fillRect(l.x - l.w, 0, 1.5, S.H + 80); ctx.fillRect(l.x + l.w - 1.5, 0, 1.5, S.H + 80); } else { ctx.fillStyle = 'rgba(255,47,125,.75)'; ctx.fillRect(l.x - l.w, -top, l.w * 2, S.H + 80 + top); ctx.fillStyle = '#fff'; ctx.fillRect(l.x - l.w * .5, -top, l.w, S.H + 80 + top); }
+    }
+    for (const b of S.beams) { const g = ctx.createLinearGradient(b.x - b.r, 0, b.x + b.r, 0); g.addColorStop(0, 'rgba(125,255,207,0)'); g.addColorStop(.3, 'rgba(125,255,207,.6)'); g.addColorStop(.5, 'rgba(255,255,255,.85)'); g.addColorStop(.7, 'rgba(199,155,255,.6)'); g.addColorStop(1, 'rgba(199,155,255,0)'); ctx.fillStyle = g; ctx.fillRect(b.x - b.r, -top - 20, b.r * 2, b.y + top + 20); }
+    for (const g of S.gems) g.heart ? img('heart', g.x, g.y, 24 + Math.sin(now / 150) * 2) : img(g.v > 2 ? 'gem2' : 'gem', g.x, g.y, g.v > 2 ? 19 : 14);
+    for (const e of S.foes) {
+      if (e.warn) { ctx.fillStyle = e.warn === 2 ? 'rgba(255,70,90,.42)' : 'rgba(255,200,90,.22)'; ctx.fillRect(e.x - 13, e.y, 26, S.H + 60); }
+      if (e.type === 'boss') { const m = 132 + Math.sin(now / 260) * 3; img('boss' + e.kind, e.x, e.y, m, e.angry && !calm ? Math.sin(now / 60) * .03 : 0, e.hit > .05); } else img(e.type, e.x, e.y, e.r * 2.5, e.type === 'soot' ? Math.sin(e.t * 4) * .2 : e.type === 'box' ? Math.sin(e.t * 5) * .06 : 0, e.hit > 0);
+    }
+    ctx.globalAlpha = .92;
+    for (const s of S.shots) {
+      if (s.wave) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(s.x, s.y + s.r * .9, s.r * 1.2, -Math.PI / 2 - .85, -Math.PI / 2 + .85); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); } else if (s.id === 'star') img('star', s.x, s.y, 15);
+      else if (s.id === 'candy') img('candy', s.x, s.y, s.r * 2.2, s.t * 14); else if (s.id === 'snow') img('snow', s.x, s.y, 17); else if (s.bomb) img('bomb', s.x, s.y, 27, s.t * 9); else img('deer', s.x, s.y, s.r * 2.3);
+    }
+    ctx.globalAlpha = 1;
+    rings = rings.filter((r) => r.t < 1); for (const r of rings) { r.t += .06; const q = r.r * (.4 + r.t * .6); ctx.globalAlpha = Math.max(0, 1 - r.t) * .8; ctx.beginPath(); ctx.arc(r.x, r.y, q, 0, 7); if (r.fill) { ctx.fillStyle = 'rgba(255,212,94,.45)'; ctx.fill(); } ctx.strokeStyle = r.c; ctx.lineWidth = 3; ctx.stroke(); }
+    parts = parts.filter((q) => q.t < q.life); for (const q of parts) { q.t += 1 / 60; q.x += q.vx / 60; q.y += q.vy / 60; ctx.globalAlpha = 1 - q.t / q.life; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (S.state !== 'lose') {
+      const fl = 13 + Math.sin(now / 40) * 4;
+      for (const o of [-11, 11]) { ctx.fillStyle = '#ff9b3d'; ctx.beginPath(); ctx.ellipse(p.x + o, p.y + 11, 5, fl, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.ellipse(p.x + o, p.y + 8, 2.5, fl * .55, 0, 0, 7); ctx.fill(); }
+      if (!(p.inv > 0 && S.t > 1 && Math.floor(now / 70) % 2)) img('santa', p.x, p.y - 15, 58, Math.max(-.28, Math.min(.28, (p.lean || 0) * .05)));
+      if (p.shield) { ctx.strokeStyle = 'rgba(125,255,207,.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y - 13, 36, 0, 7); ctx.stroke(); }
+      // 当たるのは、この小さな丸だけ
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#d3202f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    // 敵の弾はいちばん上に描いて、見落とさないようにする
+    for (const b of S.bullets) img('shot', b.x, b.y, b.r * 2.5);
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = prev ? Math.min(.05, (now - prev) / 1000) : 0; prev = now;
+    if (screen === 'play' && S && !open()) {
+      if (S.state === 'play') {
+        const v = 330 * dt, x = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), y = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0); S.p.tx += x * v; S.p.ty += y * v;
+        left += dt; let n = 0; while (left >= Sim.DT && n++ < 4 && S.state === 'play') { Sim.step(S); left -= Sim.DT; } if (n > 4) left = 0;
+        events(); hud();
+      }
+      if (S.state === 'choose') pickSkill();
+      else if (S.state === 'win' || S.state === 'lose') { ending += dt; if (ending > 1.7) { ending = -1e9; finish(); } }
+    }
+    if (screen !== 'stages') draw(open() ? 0 : dt, now);
+  }
+
+  // ---------- ボタンと設定 ----------
+  $('toStages').onclick = () => show('stages'); $('back').onclick = () => show('home');
+  document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { Sound.wake(); $(b.dataset.open).showModal(); }; });
+  document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
+  document.querySelectorAll('[data-set]').forEach((b) => { const q = b.dataset.set; b.checked = store.set[q]; const apply = () => { store.set[q] = b.checked; if (q !== 'easy') { Sound.on[q] = b.checked; Sound.refresh(); } }; apply(); b.onchange = () => { apply(); save(); if (q === 'easy') home(); }; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Sound.sleep(); } else { prev = 0; Sound.wake(); } });
+  addEventListener('resize', () => { const old = H; resize(); if (S && Math.abs(old - H) > 1) { S.H = Math.max(480, H); } });
+  document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.Game = { get S() { return S; } }; // 動作テスト用
+  resize(); paintTo($('heroSanta'), 'santa', 180); show('home'); requestAnimationFrame(frame);
+})();

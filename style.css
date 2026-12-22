@@ -1,0 +1,53 @@
+:root { --night: #141c45; --panel: #232d66; --panel-2: #33408a; --cream: #fff4dc; --dim: #b9c2ea; --gold: #ffd45e; --ink: #1a1433; --red: #d3202f; --r: 16px; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; background: #0c1130; overflow: hidden; overscroll-behavior: none; }
+body { color: var(--cream); font: 600 16px/1.5 "Hiragino Maru Gothic ProN", "Zen Maru Gothic", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; word-break: keep-all; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; background: var(--panel-2); border: 0; border-radius: var(--r); min-height: 48px; padding: 10px 16px; cursor: pointer; flex: none; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+h1 { font-size: 36px; line-height: 1.2; } h2 { font-size: 21px; text-align: center; }
+small { display: block; font-weight: 500; font-size: 13px; color: var(--dim); line-height: 1.45; }
+.primary { background: var(--gold); color: var(--ink); font-weight: 700; min-height: 56px; font-size: 18px; }
+.quiet { background: none; color: var(--dim); }
+.round { width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 50%; }
+span.round { visibility: hidden; }
+
+#stagebox { position: relative; height: 100dvh; margin: 0 auto; overflow: hidden; background: var(--night); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 20px calc(env(safe-area-inset-bottom) + 18px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#stages { background: var(--night); }
+.top { display: flex; justify-content: space-between; align-items: center; flex: none; }
+.hero { flex: 1; min-height: 230px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+#heroSanta { width: 180px; height: 180px; animation: fly 3.4s ease-in-out infinite; }
+@keyframes fly { 50% { transform: translateY(-12px) rotate(2deg); } }
+label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; }
+.mode { background: rgba(20, 28, 69, .72); border-radius: var(--r); padding: 10px 16px; flex: none; }
+input { width: 28px; height: 28px; accent-color: var(--gold); flex: none; }
+
+#grid h3 { font-size: 16px; margin: 14px 0 8px; } #grid h3:first-child { margin-top: 0; }
+.cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.cells button { padding: 8px 0; min-height: 66px; font-size: 21px; line-height: 1.2; background: var(--panel); }
+.cells .oni { background: #7a1f3a; } .cells small { color: var(--gold); letter-spacing: 1px; height: 18px; }
+
+#hud { position: absolute; inset: 0 0 auto; padding: calc(env(safe-area-inset-top) + 8px) 12px 0; pointer-events: none; text-shadow: 0 1px 3px #000; }
+#hud .row { display: flex; align-items: center; gap: 10px; } #hud .round { pointer-events: auto; background: rgba(20, 28, 69, .7); }
+#hearts { flex: 1; display: flex; flex-wrap: wrap; gap: 1px; } #hearts canvas { width: 21px; height: 21px; } #hearts .off { opacity: .25; filter: grayscale(1); }
+.bar { height: 7px; border-radius: 4px; background: rgba(10, 12, 40, .6); overflow: hidden; margin-top: 6px; } .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: #6be0ff; border-radius: 4px; }
+.bar.boss { height: 10px; margin-top: 2px; } .bar.boss i { background: #ff5468; } #bossBox { font-size: 13px; margin-top: 4px; text-align: center; }
+#message, #guide { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
+#message { top: 34%; font-size: 30px; font-weight: 700; animation: pop .3s ease-out; } #guide { top: 52%; font-size: 20px; }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } }
+
+dialog { margin: auto; border: 0; border-radius: 24px; width: min(92vw, 400px); height: fit-content; max-height: 92dvh; overflow-y: auto; padding: 20px 16px; background: var(--panel); color: var(--cream); }
+dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+dialog::backdrop { background: rgba(8, 10, 32, .6); }
+#cards { display: grid; gap: 9px; }
+#cards button { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; text-align: left; padding: 9px 12px; min-height: 76px; }
+#cards button.have { box-shadow: inset 0 0 0 2px var(--gold); }
+#cards canvas { width: 52px; height: 52px; } #cards b { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; } #cards em { font-style: normal; font-size: 13px; color: var(--gold); white-space: nowrap; }
+#owned { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } #owned div { text-align: center; font-size: 13px; } #owned canvas { width: 40px; height: 40px; display: block; margin: auto; }
+#result { text-align: center; } #resultArt { width: 116px; height: 116px; margin: 0 auto; } #resultStars { font-size: 34px; line-height: 1; color: var(--gold); letter-spacing: 6px; }
+@media (max-height: 600px) { #cards button { min-height: 64px; padding: 6px 12px; } h1 { font-size: 30px; } #heroSanta { width: 130px; height: 130px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

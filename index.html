@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#141c45">
+<title>そらとぶサンタ</title>
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="そらとぶサンタ">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stagebox">
+  <canvas id="view"></canvas>
+
+  <section id="hud" hidden>
+    <div class="row"><button class="round" id="pause" aria-label="とめる">Ⅱ</button><div id="hearts" role="img"></div><span id="level"></span></div>
+    <div class="bar" id="xpBar"><i></i></div>
+    <div id="bossBox" hidden><span id="bossName"></span><div class="bar boss"><i></i></div></div>
+  </section>
+  <p id="message" hidden></p>
+  <p id="guide" hidden>ゆびで なぞって うごかそう<br><small>こうげきは じどう。ゆびは どこに おいても だいじょうぶ</small></p>
+
+  <main id="home" class="screen">
+    <div class="top"><span></span><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
+    <div class="hero"><canvas id="heroSanta" aria-hidden="true"></canvas><h1>そらとぶサンタ</h1><p>プレゼントを まもって、よぞらを とびぬけろ！</p></div>
+    <button class="primary" id="go"></button>
+    <button id="toStages">ステージを えらぶ</button>
+    <label class="mode"><span>やさしいモード<small>ハートが ふえて、てきの たまが おそくなる</small></span><input type="checkbox" data-set="easy"></label>
+  </main>
+
+  <main id="stages" class="screen" hidden>
+    <div class="top"><button class="round" id="back" aria-label="もどる">←</button><h2>ステージ</h2><span class="round"></span></div>
+    <div id="grid"></div>
+  </main>
+</div>
+
+<dialog id="pick">
+  <h2 id="pickTitle">スキルを えらぼう</h2>
+  <div id="cards"></div>
+  <button class="quiet" id="reroll"></button>
+</dialog>
+<dialog id="paused">
+  <h2>ひとやすみ</h2>
+  <div id="owned"></div>
+  <button class="primary" id="resume">つづける</button>
+  <button id="retry">さいしょから</button>
+  <button class="quiet" id="quit">やめる</button>
+</dialog>
+<dialog id="settings">
+  <h2>せってい</h2>
+  <label><span>おんがく</span><input type="checkbox" data-set="bgm"></label>
+  <label><span>こうかおん</span><input type="checkbox" data-set="se"></label>
+  <button class="primary" data-close>とじる</button>
+</dialog>
+<dialog id="result">
+  <canvas id="resultArt" aria-hidden="true"></canvas>
+  <h2 id="resultTitle"></h2>
+  <p id="resultStars"></p>
+  <p id="resultText"></p>
+  <button class="primary" id="next"></button>
+  <button class="quiet" id="toList">ステージを えらぶ</button>
+</dialog>
+
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+<script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
