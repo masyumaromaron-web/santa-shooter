@@ -4,8 +4,8 @@
   const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false, boost: true }, seen: false, last: 0, gifts: null, up: {} };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(store, o, { set: Object.assign(store.set, o.set) }); } catch (e) { /* こわれていたら最初から */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 保存できなくても遊べる */ } };
-  // 工場ができる前にクリアしていた分は、星1つにつき15こ
-  if (typeof store.gifts !== 'number') store.gifts = Object.values(store.rec).reduce((a, r) => a + (r.stars || 0) * 15, 0);
+  // 工場ができる前にクリアしていた分は、星1つにつき10こ
+  if (typeof store.gifts !== 'number') store.gifts = Object.values(store.rec).reduce((a, r) => a + (r.stars || 0) * 10, 0);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const RANK = ['やさしい', 'ふつう', 'おに'];
   const recKey = (n) => (store.set.easy ? 'e' : '') + n;

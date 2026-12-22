@@ -83,8 +83,8 @@
     bag: { name: '旅のかばん', cost: [250, 700], text: (n) => '最初に選べるスキル +' + n + 'こ' },
     angel: { name: '復活のベル', cost: [1000], text: () => 'ハートがなくなっても、1回だけ復活' },
   };
-  /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。 */
-  const reward = (S) => Math.floor(S.kills / 8) + (S.state === 'win' ? 10 + S.stage * 2 : 0);
+  /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。途中でやめたら、その7割。 */
+  const reward = (S) => Math.floor((S.kills / 8 + (S.state === 'win' ? 10 + S.stage * 2 : 0)) * (S.state === 'play' ? 49 : 70) / 100);
 
   function create(stage, opt) {
     opt = opt || {};
