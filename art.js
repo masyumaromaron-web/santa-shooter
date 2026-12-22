@@ -109,8 +109,8 @@
   }
 
   const WORLDS = [
-    { name: 'ゆきの まち', sky: ['#1a2456', '#33407f'], deco: 'house' }, { name: 'もみの もり', sky: ['#0f2f3d', '#1f5a57'], deco: 'tree' },
-    { name: 'こおりの たに', sky: ['#133a5e', '#3a7fa3'], deco: 'ice' }, { name: 'まおうの そら', sky: ['#25123f', '#5c2352'], deco: 'cloud' },
+    { name: '雪の町', sky: ['#1a2456', '#33407f'], deco: 'house' }, { name: 'もみの森', sky: ['#0f2f3d', '#1f5a57'], deco: 'tree' },
+    { name: '氷の谷', sky: ['#133a5e', '#3a7fa3'], deco: 'ice' }, { name: 'ま王の空', sky: ['#25123f', '#5c2352'], deco: 'cloud' },
   ];
   /** くり返しスクロールする背景。弾が見やすいよう、うすく描く。 */
   function backdrop(world, W, H, scale, rand) {

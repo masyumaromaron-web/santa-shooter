@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#141c45">
-<title>そらとぶサンタ</title>
+<title>空飛ぶサンタ</title>
 <link rel="icon" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="そらとぶサンタ">
+<meta name="apple-mobile-web-app-title" content="空飛ぶサンタ">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,19 +18,19 @@
   <canvas id="view"></canvas>
 
   <section id="hud" hidden>
-    <div class="row"><button class="round" id="pause" aria-label="とめる">Ⅱ</button><div id="hearts" role="img"></div><span id="level"></span></div>
+    <div class="row"><button class="round" id="pause" aria-label="止める">Ⅱ</button><div id="hearts" role="img"></div><span id="level"></span></div>
     <div class="bar" id="xpBar"><i></i></div>
     <div id="bossBox" hidden><span id="bossName"></span><div class="bar boss"><i></i></div></div>
   </section>
   <p id="message" hidden></p>
-  <p id="guide" hidden>ゆびで なぞって うごかそう<br><small>こうげきは じどう。ゆびは どこに おいても だいじょうぶ</small></p>
+  <p id="guide" hidden>指でなぞって動かそう<br><small>こうげきは自動。指はどこに置いてもだいじょうぶ</small></p>
 
   <main id="home" class="screen">
-    <div class="top"><span></span><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
-    <div class="hero"><canvas id="heroSanta" aria-hidden="true"></canvas><h1>そらとぶサンタ</h1><p>プレゼントを まもって、よぞらを とびぬけろ！</p></div>
+    <div class="top"><span></span><button class="round" data-open="settings" aria-label="設定">⚙︎</button></div>
+    <div class="hero"><canvas id="heroSanta" aria-hidden="true"></canvas><h1>空飛ぶサンタ</h1><p>プレゼントを守って、夜空を飛びぬけろ！</p></div>
     <button class="primary" id="go"></button>
-    <button id="toStages">ステージを えらぶ</button>
-    <label class="mode"><span>やさしいモード<small>ハートが ふえて、てきの たまが おそくなる</small></span><input type="checkbox" data-set="easy"></label>
+    <button id="toStages">ステージを選ぶ</button>
+    <label class="mode"><span>やさしいモード<small>ハートが増えて、敵のたまがゆっくりになる</small></span><input type="checkbox" data-set="easy"></label>
   </main>
 
   <main id="stages" class="screen" hidden>
@@ -40,22 +40,22 @@
 </div>
 
 <dialog id="pick">
-  <h2 id="pickTitle">スキルを えらぼう</h2>
+  <h2 id="pickTitle">スキルを選ぼう</h2>
   <div id="cards"></div>
   <button class="quiet" id="reroll"></button>
 </dialog>
 <dialog id="paused">
-  <h2>ひとやすみ</h2>
+  <h2>一休み</h2>
   <div id="owned"></div>
-  <button class="primary" id="resume">つづける</button>
-  <button id="retry">さいしょから</button>
+  <button class="primary" id="resume">続ける</button>
+  <button id="retry">最初から</button>
   <button class="quiet" id="quit">やめる</button>
 </dialog>
 <dialog id="settings">
-  <h2>せってい</h2>
-  <label><span>おんがく</span><input type="checkbox" data-set="bgm"></label>
-  <label><span>こうかおん</span><input type="checkbox" data-set="se"></label>
-  <button class="primary" data-close>とじる</button>
+  <h2>設定</h2>
+  <label><span>音楽</span><input type="checkbox" data-set="bgm"></label>
+  <label><span>効果音</span><input type="checkbox" data-set="se"></label>
+  <button class="primary" data-close>閉じる</button>
 </dialog>
 <dialog id="result">
   <canvas id="resultArt" aria-hidden="true"></canvas>
@@ -63,7 +63,7 @@
   <p id="resultStars"></p>
   <p id="resultText"></p>
   <button class="primary" id="next"></button>
-  <button class="quiet" id="toList">ステージを えらぶ</button>
+  <button class="quiet" id="toList">ステージを選ぶ</button>
 </dialog>
 
 <script src="sim.js"></script>

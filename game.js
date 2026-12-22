@@ -37,7 +37,7 @@
     if (name === 'home') home(); if (name === 'stages') stages();
   }
   const nextStage = () => { for (let i = 1; i <= Sim.STAGES; i++) if (!store.rec[recKey(i)]) return i; return Sim.STAGES; };
-  function home() { const n = nextStage(); $('go').textContent = 'しゅっぱつ！ ステージ ' + n; $('go').onclick = () => start(n); }
+  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); }
   function stages() {
     $('grid').innerHTML = '';
     let box, was = -1;
@@ -45,7 +45,7 @@
       const r = Sim.rank(i), rec = store.rec[recKey(i)];
       if (r !== was) { was = r; const h = document.createElement('h3'); h.textContent = RANK[r]; box = document.createElement('div'); box.className = 'cells'; $('grid').append(h, box); }
       const b = document.createElement('button'); if (r === 2) b.className = 'oni';
-      b.innerHTML = i + '<small>' + (rec ? '★'.repeat(rec.stars) : '') + '</small>'; b.setAttribute('aria-label', 'ステージ ' + i + (rec ? ' ほし ' + rec.stars : '')); b.onclick = () => start(i); box.append(b);
+      b.innerHTML = i + '<small>' + (rec ? '★'.repeat(rec.stars) : '') + '</small>'; b.setAttribute('aria-label', 'ステージ ' + i + (rec ? ' 星 ' + rec.stars : '')); b.onclick = () => start(i); box.append(b);
     }
   }
   function start(n) {
@@ -60,7 +60,7 @@
   // ---------- スキルえらび ----------
   function pickSkill() {
     finger = null;
-    $('pickTitle').textContent = S.t < .1 ? 'しゅっぱつの スキルを えらぼう' : 'レベルアップ！'; $('cards').innerHTML = '';
+    $('pickTitle').textContent = S.t < .1 ? '最初のスキルを選ぼう' : 'レベルアップ！'; $('cards').innerHTML = '';
     for (const id of S.choices) {
       const isW = !!Sim.WEAPONS[id], lv = (isW ? S.w[id] : S.pas[id]) || 0, info = Sim.WEAPONS[id] || Sim.PASSIVES[id] || { name: 'おやつ' }, b = document.createElement('button'), t = document.createElement('span');
       t.innerHTML = '<b>' + info.name + '<em>' + (id === 'snack' ? '' : lv ? 'Lv' + lv + '→' + (lv + 1) : 'NEW') + '</em></b><small>' + Sim.describe(id, lv) + '</small>';
@@ -68,7 +68,7 @@
       b.onclick = () => { if (performance.now() - lvAt < 350) return; if (Sim.choose(S, id)) { Sound.se('pick'); $('pick').close(); prev = 0; } };
       $('cards').append(b);
     }
-    $('reroll').textContent = 'えらびなおす(あと ' + S.rerolls + 'かい)'; $('reroll').disabled = !S.rerolls;
+    $('reroll').textContent = '選び直す(あと ' + S.rerolls + '回)'; $('reroll').disabled = !S.rerolls;
     if (!$('pick').open) { lvAt = performance.now(); $('pick').showModal(); }
   }
   $('reroll').onclick = () => { if (Sim.reroll(S)) { Sound.se('pick'); pickSkill(); } };
@@ -86,12 +86,12 @@
   function finish() {
     const win = S.state === 'win', n = S.stage, stars = S.hits === 0 ? 3 : S.hits <= 2 ? 2 : 1;
     paintTo($('resultArt'), win ? 'santa' : 'boss' + ((n - 1) % 4), 116);
-    $('resultTitle').textContent = win ? 'プレゼントを まもった！' : 'おしい！';
+    $('resultTitle').textContent = win ? 'プレゼントを守った！' : 'おしい！';
     $('resultStars').textContent = win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ''; $('resultStars').hidden = !win;
-    const pct = S.boss ? 'ボスの たいりょく のこり ' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまで あと ' + Math.ceil(Sim.LENGTH - S.t) + 'びょう';
-    $('resultText').textContent = 'たおした てき ' + S.kills + (win ? '　ダメージ ' + S.hits + 'かい' : '　' + pct);
+    const pct = S.boss ? 'ボスの体力 残り' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまであと' + Math.ceil(Sim.LENGTH - S.t) + '秒';
+    $('resultText').textContent = 'たおした敵 ' + S.kills + (win ? '　ダメージ ' + S.hits + '回' : '　' + pct);
     if (win) { const old = store.rec[recKey(n)] || {}; store.rec[recKey(n)] = { stars: Math.max(stars, old.stars || 0), kills: Math.max(S.kills, old.kills || 0) }; save(); }
-    const more = win && n < Sim.STAGES; $('next').textContent = more ? 'つぎの ステージへ' : win ? 'もういちど あそぶ' : 'もういちど'; $('next').onclick = () => start(more ? n + 1 : n);
+    const more = win && n < Sim.STAGES; $('next').textContent = more ? '次のステージへ' : win ? 'もう一度遊ぶ' : 'もう一度'; $('next').onclick = () => start(more ? n + 1 : n);
     $('result').showModal();
   }
   $('toList').onclick = () => { $('result').close(); show('stages'); };
