@@ -52,7 +52,7 @@
     { name: '氷の王', set: ['wall', 'spiral', 'laser', 'ring'] },
   ];
   const rank = (s) => (s <= 3 ? 0 : s <= 7 ? 1 : 2); // やさしい・ふつう・おに
-  const LENGTH = 92; // ボスが出るまでの秒数
+  const LENGTH = 92; // 敵の群れを出し終える目安の秒数。敵がいなくなって3秒でボスが来る
 
   /** ステージごとの敵の出かた。毎回同じなので、おぼえて上手になれる。 */
   function plan(stage) {
@@ -72,14 +72,29 @@
     return out.sort((a, b) => a.at - b.at);
   }
 
+  // ---------- 工場(ステージが終わっても残る成長) ----------
+  // cost: 次の段階に必要なプレゼント。上限があるので、強くなりすぎない
+  const steps = (n, from, add) => Array.from({ length: n }, (_, i) => from + add * i);
+  const SHOP = {
+    power: { name: '力の手ぶくろ', cost: steps(20, 20, 5), text: (n) => 'こうげきの強さ +' + n + '%' },
+    heart: { name: 'がんじょうなそり', cost: [150, 400, 800], text: (n) => 'ハート +' + n },
+    magnet: { name: '磁石のベルト', cost: steps(10, 15, 10), text: (n) => '結晶を集める広さ +' + n * 5 + '%' },
+    dice: { name: 'ふしぎなサイコロ', cost: [40, 90, 160], text: (n) => 'スキルの選び直し +' + n + '回' },
+    bag: { name: '旅のかばん', cost: [250, 700], text: (n) => '最初に選べるスキル +' + n + 'こ' },
+    angel: { name: '復活のベル', cost: [1000], text: () => 'ハートがなくなっても、1回だけ復活' },
+  };
+  /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。 */
+  const reward = (S) => Math.floor(S.kills / 8) + (S.state === 'win' ? 10 + S.stage * 2 : 0);
+
   function create(stage, opt) {
     opt = opt || {};
-    const easy = !!opt.easy, H = clamp(opt.H || 640, 480, 800);
+    const easy = !!opt.easy, H = clamp(opt.H || 640, 480, 800), up = opt.up || {}, hearts = (easy ? 9 : stage >= 8 ? 4 : 5) + (up.heart || 0);
     return {
       stage, easy, W, H, t: 0, rand: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed), plan: plan(stage), next: 0, state: 'play',
-      p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: easy ? 9 : stage >= 8 ? 4 : 5, max: easy ? 9 : stage >= 8 ? 4 : 5, inv: 1, shield: 0, shieldCd: 0 },
+      p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: hearts, max: hearts, inv: 1, shield: 0, shieldCd: 0 },
       foes: [], shots: [], bullets: [], gems: [], beams: [], lasers: [], ev: [],
-      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3, choices: null, boss: null, hits: 0, kills: 0, free: stage >= 8 ? 2 : 1, id: 1,
+      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3 + (up.dice || 0), choices: null, boss: null, hits: 0, kills: 0, free: (stage >= 8 ? 2 : 1) + (up.bag || 0), id: 1,
+      power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
       oni: stage >= 8 ? (stage - 7) / 13 : 0, // おにの強さ 0〜1
       bulletV: (100 + stage * 4) * (easy ? .68 : 1), hpK: (1 + (stage - 1) * .075 + Math.max(0, stage - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
     };
@@ -186,7 +201,7 @@
   // ---------- ボス ----------
   function spawnBoss(S) {
     const kind = (S.stage - 1) % 4, hp = 4600 * S.hpK * (1 + S.stage * .06);
-    S.boss = { id: S.id++, type: 'boss', kind, name: BOSSES[kind].name, x: W / 2, y: -70, r: 44, hp, max: hp, t: 0, hit: 0, n: -1, pt: 2.2, rest: true, cd: 0, gem: 0 };
+    S.bossAt = S.t; S.boss = { id: S.id++, type: 'boss', kind, name: BOSSES[kind].name, x: W / 2, y: -70, r: 44, hp, max: hp, t: 0, hit: 0, n: -1, pt: 2.2, rest: true, cd: 0, gem: 0 };
     S.foes.push(S.boss); S.ev.push({ k: 'boss' });
   }
   const PATTERN = {
@@ -239,7 +254,7 @@
   // ---------- こうげき ----------
   function hurt(S, e, d) {
     if (e.gone || e.y < -10) return;
-    e.hp -= d; e.hit = .08; S.ev.push({ k: 'hit', x: e.x, y: e.y });
+    d *= S.power; e.hp -= d; e.hit = .08; S.ev.push({ k: 'hit', x: e.x, y: e.y });
     if (S.dealt) S.dealt[S.src] = (S.dealt[S.src] || 0) + d;
     if (e.hp > 0) return;
     e.gone = true;
@@ -326,6 +341,7 @@
     if (p.shield) { p.shield = 0; p.shieldCd = PASSIVES.scarf.cd[S.pas.scarf - 1]; p.inv = 1.2; S.ev.push({ k: 'shield', x: p.x, y: p.y }); } else { p.hp--; S.hits++; p.inv = 1.6; S.ev.push({ k: 'ouch', x: p.x, y: p.y }); }
     // 当たったあとに続けて当たらないよう、まわりの弾を消す
     S.bullets = S.bullets.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) > 100);
+    if (p.hp <= 0 && S.angel) { S.angel--; p.hp = 2; p.inv = 3; S.bullets = []; S.ev.push({ k: 'angel', x: p.x, y: p.y }); }
     if (p.hp <= 0) { S.state = 'lose'; S.ev.push({ k: 'lose' }); }
   }
 
@@ -341,10 +357,13 @@
     if (S.pas.scarf && !p.shield) { p.shieldCd -= DT; if (p.shieldCd <= 0) p.shield = 1; }
 
     while (S.next < S.plan.length && S.plan[S.next].at <= S.t) wave(S, S.plan[S.next++]);
-    if (!S.heart && S.t > LENGTH * .55) { S.heart = true; S.gems.push({ x: 60 + S.rand() * 240, y: -10, heart: true, v: 0, t: 0, fall: true }); }
-    if (!S.boss && S.t >= LENGTH) spawnBoss(S);
+    if (!S.heart && (S.t > LENGTH * .55 || S.next > S.plan.length * .6)) { S.heart = true; S.gems.push({ x: 60 + S.rand() * 240, y: -10, heart: true, v: 0, t: 0, fall: true }); }
+    // 群れを全部片づけたら、落ちている結晶を集めて、すぐボスへ
+    S.clear = !S.boss && S.next >= S.plan.length && !S.foes.length ? (S.clear || 0) + DT : 0;
+    if (S.clear && !S.calm) { S.calm = true; S.ev.push({ k: 'calm' }); }
+    if (!S.boss && (S.t >= LENGTH + 10 || S.clear > 3)) spawnBoss(S);
     // 群れを早く片づけたら、次を早める
-    if (!S.boss && !S.foes.length && S.next < S.plan.length && S.plan[S.next].at > S.t + 1.2) { const skip = S.plan[S.next].at - S.t - 1.2; for (let i = S.next; i < S.plan.length; i++) S.plan[i].at -= skip; }
+    if (!S.boss && !S.foes.length && S.next < S.plan.length && S.plan[S.next].at > S.t + .5) { const skip = S.plan[S.next].at - S.t - .5; for (let i = S.next; i < S.plan.length; i++) S.plan[i].at -= skip; }
 
     for (const e of S.foes) { if (e.type === 'boss') moveBoss(S, e); else moveFoe(S, e); }
     weapons(S);
@@ -358,14 +377,14 @@
     for (const l of S.lasers) { l.t += DT; if (l.t > l.warn && Math.abs(l.x - p.x) < l.w + 3) damage(S); }
     S.lasers = S.lasers.filter((l) => l.t < l.warn + l.len);
 
-    const reach = 85 + 45 * (S.pas.sock || 0);
+    const reach = 85 * S.magnet + 45 * (S.pas.sock || 0);
     for (const g of S.gems) {
       g.t += DT;
       const d = Math.hypot(p.x - g.x, p.y - g.y);
       if (d < 22) {
         g.gone = true;
         if (g.heart) { p.hp = Math.min(p.max, p.hp + 1); S.ev.push({ k: 'heart' }); } else { S.xp += g.v; S.ev.push({ k: 'gem' }); }
-      } else if (d < reach || g.pull) { g.pull = true; const v = 460 * DT / d; g.x += (p.x - g.x) * v; g.y += (p.y - g.y) * v; } else g.y += 62 * DT;
+      } else if (d < reach || g.pull || S.clear) { g.pull = true; const v = 460 * DT / d; g.x += (p.x - g.x) * v; g.y += (p.y - g.y) * v; } else g.y += 62 * DT;
       if (g.y > S.H + 20) g.gone = true;
     }
     const live = (a) => a.filter((o) => !o.gone);
@@ -373,6 +392,6 @@
     if (S.state === 'play' && S.xp >= S.need) { S.xp -= S.need; S.lv++; S.need = Math.round(5 + S.lv * 2.2); S.state = 'choose'; roll(S); S.ev.push({ k: 'level' }); }
   }
 
-  const api = { W, DT, STAGES, LENGTH, WEAPONS, PASSIVES, BOSSES, create, step, choose, reroll, roll, describe, rank, plan, rng };
+  const api = { W, DT, STAGES, LENGTH, WEAPONS, PASSIVES, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, plan, rng };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(this);

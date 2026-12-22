@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="空飛ぶサンタ">
-<link rel="stylesheet" href="style.css?v=b7c71591">
+<link rel="stylesheet" href="style.css?v=1f7d372d">
 </head>
 <body>
 <div id="stagebox">
@@ -29,18 +29,25 @@
     <div class="top"><span></span><button class="round" data-open="settings" aria-label="設定">⚙︎</button></div>
     <div class="hero"><canvas id="heroSanta" aria-hidden="true"></canvas><h1>空飛ぶサンタ</h1><p>プレゼントを守って、夜空を飛びぬけろ！</p></div>
     <button class="primary" id="go"></button>
-    <button id="toStages">ステージを選ぶ</button>
+    <div class="pair"><button id="toStages">ステージを選ぶ</button><button id="toShop"></button></div>
     <label class="mode"><span>やさしいモード<small>ハートが増えて、敵のたまがゆっくりになる</small></span><input type="checkbox" data-set="easy"></label>
   </main>
 
   <main id="stages" class="screen" hidden>
     <div id="mapView"><div id="grid"><canvas id="mapArt" aria-hidden="true"></canvas><canvas id="mapSanta" aria-hidden="true"></canvas></div></div>
-    <div class="top"><button class="round" id="back" aria-label="もどる">←</button><span class="pill"><b id="easyTag" hidden>やさしい</b><span id="total"></span></span></div>
+    <div class="top"><button class="round" id="back" aria-label="もどる">←</button><button class="round" id="mapShop" aria-label="サンタの工場"></button><span class="pill"><b id="easyTag" hidden>やさしい</b><span id="total"></span></span></div>
     <div id="card">
       <div id="cardBoss" aria-hidden="true"></div>
       <div class="about"><span class="rank" id="cardRank"></span><h2 id="cardName"></h2><p id="cardInfo"></p><p id="cardStars"></p></div>
       <button class="primary" id="depart">出発！</button>
     </div>
+  </main>
+
+  <main id="shop" class="screen" hidden>
+    <div class="scene"><canvas id="shopArt" aria-hidden="true"></canvas><canvas id="shopSanta" aria-hidden="true"></canvas>
+      <div class="top"><button class="round" id="shopBack" aria-label="もどる">←</button><h2>サンタの工場</h2><span class="pill" id="gifts" role="status"></span></div></div>
+    <div id="goods"></div>
+    <label class="mode"><span>工場の強化を使う<small>うまさだけで遊びたい時は切る</small></span><input type="checkbox" data-set="boost"></label>
   </main>
 </div>
 
@@ -67,14 +74,16 @@
   <h2 id="resultTitle"></h2>
   <p id="resultStars"></p>
   <p id="resultText"></p>
+  <p id="resultGift"></p>
   <button class="primary" id="next"></button>
+  <button id="resultShop" hidden>工場でサンタを強くする</button>
   <button class="quiet" id="toList">ステージを選ぶ</button>
 </dialog>
 
-<script src="sim.js?v=b7c71591"></script>
-<script src="art.js?v=b7c71591"></script>
-<script src="sound.js?v=b7c71591"></script>
-<script src="game.js?v=b7c71591"></script>
+<script src="sim.js?v=1f7d372d"></script>
+<script src="art.js?v=1f7d372d"></script>
+<script src="sound.js?v=1f7d372d"></script>
+<script src="game.js?v=1f7d372d"></script>
 <script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

@@ -92,6 +92,13 @@
     sock(c) { P(c, 'M36 24h32v34q0 34-34 34-20 0-20-16 0-14 22-16z', '#e8333f', 5); P(c, 'M30 10h44v18H30z', '#fff', 5); star(c, 30, 74, 8, '#ffd45e', 0); },
     milk(c) { P(c, 'M26 10h48l-6 82H32z', '#eaf6ff', 5); P(c, 'M29 32h42l-4 56H33z', '#fff', 0); ART.heart(c, 50, 62, 15, 3); },
     snack(c) { ART.cookie(c); },
+    // 工場の道具
+    t_power(c) { P(c, 'M30 92V66Q12 54 14 38q2-10 12-4l8 8V16q0-10 10-10h26q14 0 14 14v24q0 14-10 22v26z', '#e8333f', 5); P(c, 'M26 74h52v18H26z', '#fff', 5); star(c, 58, 40, 15, '#ffd45e', 3); },
+    t_heart(c) { P(c, 'M10 82h66q16 0 16-16', null, 11); P(c, 'M10 82h66q16 0 16-16', null, 5, '#ffd45e'); P(c, 'M26 70v12M62 68v14', null, 6); P(c, 'M8 30q34 20 60 4 16-10 20 4l-6 32H22Q8 60 8 30z', '#9fb4c9', 5); ART.heart(c, 46, 54, 12, 3); O(c, 20, 44, 2.5, INK); O(c, 74, 42, 2.5, INK); },
+    t_magnet(c) { P(c, 'M12 16h24v36q0 14 14 14t14-14V16h24v38q0 36-38 36T12 54z', '#e8333f', 5); P(c, 'M12 16h24v16H12zM64 16h24v16H64z', '#eaf6ff', 5); },
+    t_dice(c) { P(c, 'M50 6l40 20v46L50 94 10 72V26z', '#a566ea', 5); P(c, 'M10 26l40 20 40-20M50 46v48', null, 5); P(c, 'M12 28l38 18v44L12 71z', '#8b4fd0', 0); P(c, 'M10 26l40 20v48', null, 5); O(c, 50, 26, 7, '#fff', 0, 4.5); [[22, 44], [38, 76], [30, 60], [62, 58], [78, 72]].forEach(([x, y]) => O(c, x, y, 5, '#fff')); },
+    t_bag(c) { P(c, 'M34 26q0-18 16-18t16 18', null, 7); P(c, 'M14 26h72v62q0 6-6 6H20q-6 0-6-6z', '#b98350', 5); P(c, 'M12 26h76v24q-38 16-76 0z', '#8a5a34', 5); P(c, 'M42 48h16v18H42z', '#ffd45e', 4); },
+    t_angel(c) { P(c, 'M28 52Q4 48 4 24q14 2 18 8 0-10 8-12 6 14 4 26zM72 52q24-4 24-28-14 2-18 8 0-10-8-12-6 14-4 26z', '#fff', 4); c.save(); c.translate(17, 24); c.scale(.66, .66); ART.bell(c); c.restore(); c.lineWidth = 9; c.strokeStyle = INK; c.beginPath(); c.ellipse(50, 14, 17, 6, 0, 0, 7); c.stroke(); c.lineWidth = 4; c.strokeStyle = '#ffe27a'; c.stroke(); },
     heart(c, x, y, s, lw) { x = x || 50; y = y || 54; s = s || 38; P(c, `M${x} ${y + s * .85}Q${x - s * 1.4} ${y - s * .1} ${x - s * .85} ${y - s * .65}Q${x - s * .3} ${y - s} ${x} ${y - s * .3}Q${x + s * .3} ${y - s} ${x + s * .85} ${y - s * .65}Q${x + s * 1.4} ${y - s * .1} ${x} ${y + s * .85}Z`, '#ff5468', lw || 6); },
     gem(c) { P(c, 'M50 8l32 30-32 54L18 38z', '#6be0ff', 7); P(c, 'M50 8L38 38l12 54M18 38h20L50 8M38 38h24', null, 4, '#d9f8ff'); },
     gem2(c) { P(c, 'M50 8l32 30-32 54L18 38z', '#8df06a', 7); P(c, 'M50 8L38 38l12 54M18 38h20L50 8M38 38h24', null, 4, '#e6ffd9'); },
@@ -185,5 +192,24 @@
     for (let i = 0; i < 9; i++) { const x = R() * W, y = R() * H, s = 40 + R() * 60; for (let j = 0; j < 6; j++) { const dx = (R() - .5) * s * 2.4, dy = (R() - .5) * 18, r = s * (.4 + R() * .5); for (const o of [-H, 0, H]) glow(c, x + dx, y + dy + o, r, 'rgba(215,228,255,.05)'); } }
     return k;
   }
-  window.Art = { sprite, backdrop, mist, WORLDS };
+  /** サンタの工場の中。 */
+  function workshop(W, H, scale) {
+    const k = document.createElement('canvas'); k.width = Math.round(W * scale); k.height = Math.round(H * scale); const c = k.getContext('2d'); c.scale(scale, scale); c.lineJoin = c.lineCap = 'round';
+    const r = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, at = (name, x, y, s) => { c.save(); c.translate(x, y); c.scale(s / 100, s / 100); ART[name](c); c.restore(); }, floor = H - 34;
+    r(0, 0, W, H, '#4a2f33'); for (let x = 0; x < W; x += 30) { r(x, 0, 1.6, floor, '#38232a'); r(x + 3, 0, 1, floor, 'rgba(255,220,180,.05)'); } r(0, floor, W, 34, '#6b4637'); for (let y = floor; y < H; y += 11) r(0, y, W, 1.4, '#4f3229'); r(0, floor - 5, W, 5, '#2f1d24');
+    // まど
+    r(22, 52, 92, 78, '#2b1a20'); r(28, 58, 80, 66, '#1d2a60'); O(c, 88, 74, 9, '#f6ecc0'); O(c, 84, 71, 8, '#1d2a60'); F(c, 'M28 124v-14q18-12 40-3 20-10 40 2v15z', '#c4d0ee'); c.save(); c.translate(48, 116); c.scale(.6, .6); SCENE.fir(c, () => .3); c.restore(); for (let i = 0; i < 14; i++) O(c, 32 + (i * 29) % 73, 62 + (i * 17) % 43, 1.2, '#fff'); r(66, 58, 4, 66, '#2b1a20'); r(28, 88, 80, 4, '#2b1a20'); r(16, 128, 104, 7, '#8a5a40');
+    // たな
+    for (const y of [82, 130]) { r(236, y, 112, 6, '#8a5a40'); r(236, y + 6, 112, 3, '#2b1a20'); }
+    at('nut', 240, 52, 30); at('bomb', 274, 53, 29); at('snowman', 310, 50, 32); at('box', 242, 102, 28); at('rocket', 278, 101, 29); at('candy', 312, 100, 29);
+    // だんろ
+    r(136, 74, 84, floor - 74, '#7a3b3b'); for (let y = 78, i = 0; y < floor; y += 10, i++) for (let x = 136 + (i % 2) * 9; x < 218; x += 19) r(x, y, Math.min(17, 220 - x), 8, i % 3 ? '#8d4744' : '#9a5049'); r(128, 66, 100, 10, '#8a5a40'); F(c, `M152 ${floor}v-38q26-24 52 0v38z`, '#1c1016'); glow(c, 178, floor - 10, 70, 'rgba(255,150,50,.4)'); F(c, `M160 ${floor}q-2-18 8-24 0 8 6 8 0-14 8-22 2 12 8 16 4-4 3-9 10 12 4 31z`, '#ff8b2b'); F(c, `M169 ${floor}q0-12 9-19 8 8 9 19z`, '#ffe27a');
+    for (const x of [140, 194]) at('sock', x, 74, 22);
+    // でんしょく
+    c.beginPath(); for (let i = 0; i <= 4; i++) { const x = i * 90; if (!i) c.moveTo(0, 16); else c.quadraticCurveTo(x - 45, 46, x, 16); } c.lineWidth = 2; c.strokeStyle = '#1c2a22'; c.stroke();
+    for (let i = 0; i < 16; i++) { const u = (i % 4 + .5) / 4, x = Math.floor(i / 4) * 90 + u * 90, y = 16 + 60 * u * (1 - u), col = ['#ff5468', '#ffd45e', '#7dffcf', '#7ad3ff'][i % 4]; glow(c, x, y + 4, 13, 'rgba(255,230,160,.2)'); O(c, x, y + 4, 3.4, col, 1.4); }
+    const g = c.createLinearGradient(0, H - 60, 0, H); g.addColorStop(0, 'rgba(20,28,69,0)'); g.addColorStop(1, '#141c45'); c.fillStyle = g; c.fillRect(0, H - 60, W, 60);
+    return k;
+  }
+  window.Art = { sprite, workshop, backdrop, mist, WORLDS };
 })();

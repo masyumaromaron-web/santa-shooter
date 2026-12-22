@@ -1,9 +1,11 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), W = Sim.W;
-  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false }, seen: false, last: 0 };
+  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false, boost: true }, seen: false, last: 0, gifts: null, up: {} };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(store, o, { set: Object.assign(store.set, o.set) }); } catch (e) { /* こわれていたら最初から */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 保存できなくても遊べる */ } };
+  // 工場ができる前にクリアしていた分は、星1つにつき15こ
+  if (typeof store.gifts !== 'number') store.gifts = Object.values(store.rec).reduce((a, r) => a + (r.stars || 0) * 15, 0);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const RANK = ['やさしい', 'ふつう', 'おに'];
   const recKey = (n) => (store.set.easy ? 'e' : '') + n;
@@ -32,12 +34,33 @@
   const flakes = Array.from({ length: 34 }, () => ({ x: Math.random() * W, y: Math.random() * 800, r: 1 + Math.random() * 1.8, v: 30 + Math.random() * 50 }));
   const open = () => document.querySelector('dialog[open]');
   function show(name) {
-    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('hud').hidden = name !== 'play';
+    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('shop').hidden = name !== 'shop'; $('hud').hidden = name !== 'play';
     if (name !== 'play') { S = null; $('message').hidden = $('guide').hidden = true; Sound.bgm(false); }
-    if (name === 'home') home(); if (name === 'stages') stages();
+    if (name === 'home') home(); if (name === 'stages') stages(); if (name === 'shop') shop();
   }
   const nextStage = () => { for (let i = 1; i <= Sim.STAGES; i++) if (!store.rec[recKey(i)]) return i; return Sim.STAGES; };
-  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); }
+  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); $('toShop').replaceChildren(icon('bomb', 24), 'サンタの工場', giftTag()); }
+  // ---------- 工場 ----------
+  const giftTag = () => { const e = document.createElement('em'); e.textContent = store.gifts; return e; };
+  const price = (id) => Sim.SHOP[id].cost[store.up[id] || 0];
+  const canBuy = () => Object.keys(Sim.SHOP).some((id) => price(id) <= store.gifts);
+  let shopFrom = 'home', shopK = 0;
+  const toShop = () => { shopFrom = screen === 'play' ? 'stages' : screen; show('shop'); };
+  function shop(got) {
+    if (shopK !== k) { shopK = k; const a = Art.workshop(W, 200, Math.min(2, k)), c = $('shopArt'); c.width = a.width; c.height = a.height; c.getContext('2d').drawImage(a, 0, 0); paintTo($('shopSanta'), 'santa', 84); }
+    $('gifts').replaceChildren(icon('bomb', 24), String(store.gifts)); const box = $('goods'), y = box.scrollTop; box.innerHTML = '';
+    for (const id in Sim.SHOP) {
+      const it = Sim.SHOP[id], lv = store.up[id] || 0, max = it.cost.length, full = lv >= max, d = document.createElement('div'), t = document.createElement('div'), b = document.createElement('button');
+      d.className = 'good' + (got === id ? ' got' : ''); t.innerHTML = '<b>' + it.name + '</b><span class="pips' + (max > 5 ? ' many' : '') + '">' + '<i class="on"></i>'.repeat(lv) + '<i></i>'.repeat(max - lv) + '</span><small>' + (max === 1 ? it.text(1) : lv ? it.text(lv) + (full ? '' : ' → ' + it.text(lv + 1).replace(/^.* /, '')) : it.text(1)) + '</small>';
+      b.dataset.id = id; if (full) b.textContent = '完成'; else b.append(icon('bomb', 20), String(it.cost[lv])); b.disabled = full || it.cost[lv] > store.gifts; b.className = full ? 'full' : 'primary';
+      b.setAttribute('aria-label', it.name + (full ? ' 完成' : ' プレゼント ' + it.cost[lv] + 'こで強くする'));
+      b.onclick = () => { if (price(id) > store.gifts) return; store.gifts -= price(id); store.up[id] = (store.up[id] || 0) + 1; save(); Sound.wake(); Sound.se('level'); shop(id); };
+      d.append(icon('t_' + id, 52), t, b); box.append(d);
+    }
+    box.scrollTop = y;
+  }
+  /** 遊んだ分のプレゼントを受け取る。途中でやめても、倒した分はもらえる。 */
+  function bank() { if (!S || S.banked) return 0; S.banked = true; const n = Sim.reward(S); store.gifts += n; save(); return n; }
   // ---------- ステージの地図 ----------
   const NAMES = ['雪の広場', 'パン屋の通り', '大きな時計台', 'ねむる駅', '町の門', '森の入口', 'リスの小道', 'まよいの森', '古い山小屋', '大もみの木', '氷の川', 'つららの道', '青いどうくつ', 'ふぶきの谷', '光る氷山', '黒い雲', 'かみなり橋', '赤い月', '城の門', '氷の王の城'];
   const STEP = 92, GAP = 74, LAND = STEP * 5 + GAP, FOOT = 200, MAPH = LAND * 4 + FOOT; // FOOT: いちばん下の余白(選んだステージの札がかぶる分)
@@ -68,7 +91,7 @@
       b.setAttribute('aria-label', 'ステージ ' + i + ' ' + NAMES[i - 1] + (rec ? ' 星 ' + rec.stars : '')); b.onclick = () => { Sound.wake(); Sound.se('pick'); choose(i, true); }; at(b, p.x, p.y);
       if (big) { const g = document.createElement('div'); g.className = 'guard'; const kind = (i - 1) % 4; g.append(boss(kind, 92)); at(g, p.x > W / 2 ? p.x - 92 : p.x + 92, p.y - 6); }
     }
-    $('total').textContent = '★ ' + total + ' / 60'; $('easyTag').hidden = !store.set.easy;
+    $('mapShop').replaceChildren(icon('bomb', 28)); $('mapShop').className = 'round' + (canBuy() ? ' can' : ''); $('total').textContent = '★ ' + total + ' / 60'; $('easyTag').hidden = !store.set.easy;
     const from = store.last || now, m = $('mapSanta'); if (!m.width || m.width === 300) paintTo(m, 'santa', 64);
     m.style.transition = 'none'; place(from); void m.offsetWidth; m.style.transition = '';
     choose(store.last && !recOf(store.last) ? store.last : now, false);
@@ -85,8 +108,8 @@
   }
   function start(n) {
     Sound.wake(); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-    show('play'); resize();
-    S = Sim.create(n, { easy: store.set.easy, H }); parts = []; rings = []; ending = 0; left = 0; finger = null; shown = {};
+    bank(); show('play'); resize();
+    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {} }); parts = []; rings = []; ending = 0; left = 0; finger = null; shown = {};
     $('guide').hidden = store.seen; store.last = n; setTimeout(() => { $('guide').hidden = true; }, 9000); say('ステージ ' + n, 1500); Sound.bgm(true); save();
   }
   let sayT;
@@ -116,19 +139,21 @@
     $('paused').showModal();
   }
   $('pause').onclick = pause; $('resume').onclick = () => $('paused').close(); $('paused').addEventListener('close', () => { prev = 0; });
-  $('retry').onclick = () => start(S.stage); $('quit').onclick = () => { $('paused').close(); show('stages'); };
+  $('retry').onclick = () => start(S.stage); $('quit').onclick = () => { $('paused').close(); bank(); show('stages'); };
 
   function finish() {
     const win = S.state === 'win', n = S.stage, stars = S.hits === 0 ? 3 : S.hits <= 2 ? 2 : 1;
     paintTo($('resultArt'), win ? 'santa' : 'boss' + ((n - 1) % 4), 116);
     $('resultTitle').textContent = win ? 'プレゼントを守った！' : 'おしい！';
     $('resultStars').textContent = win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ''; $('resultStars').hidden = !win;
-    const pct = S.boss ? 'ボスの体力 残り' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまであと' + Math.ceil(Sim.LENGTH - S.t) + '秒';
+    const pct = S.boss ? 'ボスの体力 残り' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまでの道のり ' + Math.floor(Math.min(1, S.next / S.plan.length) * 100) + '%';
     $('resultText').textContent = 'たおした敵 ' + S.kills + (win ? '　ダメージ ' + S.hits + '回' : '　' + pct);
     if (win) { const old = store.rec[recKey(n)] || {}; store.rec[recKey(n)] = { stars: Math.max(stars, old.stars || 0), kills: Math.max(S.kills, old.kills || 0) }; save(); }
+    const gift = bank(); $('resultGift').replaceChildren(icon('bomb', 24), 'プレゼント +' + gift + '(全部で ' + store.gifts + ')'); $('resultShop').hidden = !canBuy();
     const more = win && n < Sim.STAGES; $('next').textContent = more ? '次のステージへ' : win ? 'もう一度遊ぶ' : 'もう一度'; $('next').onclick = () => start(more ? n + 1 : n);
     $('result').showModal();
   }
+  $('resultShop').onclick = () => { $('result').close(); toShop(); };
   $('toList').onclick = () => { $('result').close(); show('stages'); };
 
   // ---------- 指でうごかす ----------
@@ -161,6 +186,8 @@
       else if (e.k === 'erase') burst(e.x, e.y, '#ffe27a', 2, 60);
       else if (e.k === 'ouch') { shake = .35; burst(e.x, e.y, '#ff5468', 18, 190); Sound.se('ouch'); }
       else if (e.k === 'shield') { rings.push({ x: e.x, y: e.y, r: 90, t: 0, c: '#7dffcf' }); Sound.se('shield'); }
+      else if (e.k === 'calm') say('ボスが近づいてくる…', 2600);
+      else if (e.k === 'angel') { shake = .3; say('復活！', 1500); rings.push({ x: e.x, y: e.y, r: 260, t: 0, c: '#ffe27a', fill: true }); burst(e.x, e.y, '#ffe27a', 24, 220); Sound.se('level'); }
       else if (e.k === 'boss') { say(S.boss.name + '！', 1900); Sound.se('boss'); Sound.bgm(true, true); }
       else if (e.k === 'angry') { shake = .3; say('おこったぞ！', 1100); Sound.se('boss'); }
       else if (e.k === 'win') { shake = .6; for (let i = 0; i < 6; i++) burst(e.x + (Math.random() - .5) * 70, e.y + (Math.random() - .5) * 70, ['#ffd45e', '#ff5468', '#7dffcf'][i % 3], 20, 220); Sound.bgm(false); Sound.se('win'); }
@@ -240,10 +267,11 @@
       if (S.state === 'choose') pickSkill();
       else if (S.state === 'win' || S.state === 'lose') { ending += dt; if (ending > 1.7) { ending = -1e9; finish(); } }
     }
-    if (screen !== 'stages') draw(open() ? 0 : dt, now);
+    if (screen !== 'stages' && screen !== 'shop') draw(open() ? 0 : dt, now);
   }
 
   // ---------- ボタンと設定 ----------
+  $('toShop').onclick = $('mapShop').onclick = () => { Sound.wake(); toShop(); }; $('shopBack').onclick = () => show(shopFrom);
   $('toStages').onclick = () => show('stages'); $('back').onclick = () => show('home');
   document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { Sound.wake(); $(b.dataset.open).showModal(); }; });
   document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
