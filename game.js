@@ -10,7 +10,7 @@
 
   // ---------- 画面の大きさ ----------
   const view = $('view'), ctx = view.getContext('2d', { alpha: false });
-  let k = 1, H = 700, top = 0, back = null, backWorld = -1;
+  let k = 1, H = 700, top = 0, back = null, fog = null, drift = 0, backWorld = -1;
   function resize() {
     const vh = window.innerHeight, w = Math.min(window.innerWidth, vh * 360 / 560);
     $('stagebox').style.width = w + 'px';
@@ -38,15 +38,50 @@
   }
   const nextStage = () => { for (let i = 1; i <= Sim.STAGES; i++) if (!store.rec[recKey(i)]) return i; return Sim.STAGES; };
   function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); }
+  // ---------- ステージの地図 ----------
+  const NAMES = ['雪の広場', 'パン屋の通り', '大きな時計台', 'ねむる駅', '町の門', '森の入口', 'リスの小道', 'まよいの森', '古い山小屋', '大もみの木', '氷の川', 'つららの道', '青いどうくつ', 'ふぶきの谷', '光る氷山', '黒い雲', 'かみなり橋', '赤い月', '城の門', '氷の王の城'];
+  const STEP = 92, GAP = 74, LAND = STEP * 5 + GAP, FOOT = 200, MAPH = LAND * 4 + FOOT; // FOOT: いちばん下の余白(選んだステージの札がかぶる分)
+  const spot = (n) => ({ x: W / 2 + Math.sin((n - 1) * 1.25 + .5) * 108, y: MAPH - FOOT - 18 - (n - 1) * STEP - Math.floor((n - 1) / 5) * GAP });
+  const recOf = (n) => store.rec[recKey(n)];
+  const beaten = (kind) => { for (let i = kind + 1; i <= Sim.STAGES; i += 4) if (store.rec[i] || store.rec['e' + i]) return true; return false; };
+  let chosen = 0, mapK = 0;
+  function paintMap() {
+    const c = $('mapArt'), q = Math.min(2, k); if (mapK === q) return; mapK = q;
+    c.width = Math.round(W * q); c.height = Math.round(MAPH * q); const x = c.getContext('2d'); x.scale(q, q);
+    for (let w = 0; w < 4; w++) { const h = LAND + (w ? 60 : FOOT); x.drawImage(Art.backdrop(w, W, 800, q, Sim.rng(w + 5)), 0, 0, W * q, h * q, 0, MAPH - FOOT - (w + 1) * LAND, W, h); }
+    // 世界のさかい目は雲でつなぐ
+    for (let w = 1; w < 4; w++) { const y = MAPH - FOOT - w * LAND + 34, R = Sim.rng(w * 7); for (const [dy, col] of [[-9, 'rgba(120,140,200,.55)'], [0, 'rgba(190,205,240,.75)'], [11, '#e3ebff']]) { x.fillStyle = col; for (let i = -1; i < 13; i++) { x.beginPath(); x.ellipse(i * 31 + R() * 12, y + dy, 26 + R() * 10, 13 + R() * 8, 0, 0, 7); x.fill(); } } }
+    // 通り道
+    x.beginPath(); for (let n = 1; n < 20; n++) { const a = spot(n), b = spot(n + 1), m = (a.y + b.y) / 2; if (n === 1) x.moveTo(a.x, a.y); x.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); }
+    x.lineCap = 'round'; x.lineWidth = 13; x.strokeStyle = 'rgba(10,12,44,.5)'; x.stroke(); x.lineWidth = 6; x.strokeStyle = '#ffe9b0'; x.setLineDash([1, 14]); x.stroke(); x.setLineDash([]);
+  }
   function stages() {
-    $('grid').innerHTML = '';
-    let box, was = -1;
+    paintMap();
+    const box = $('grid'); box.style.aspectRatio = W + ' / ' + MAPH; box.querySelectorAll('button, h3, .guard').forEach((b) => b.remove());
+    const at = (el, x, y) => { el.style.left = x / W * 100 + '%'; el.style.top = y / MAPH * 100 + '%'; box.append(el); };
+    Art.WORLDS.forEach((w, i) => { const h = document.createElement('h3'); let sum = 0; for (let n = i * 5 + 1; n <= i * 5 + 5; n++) sum += (recOf(n) || {}).stars || 0; h.innerHTML = w.name + '<small>★ ' + sum + ' / 15</small>'; at(h, W / 2, MAPH - FOOT - i * LAND + 36); });
+    let total = 0; const now = nextStage();
     for (let i = 1; i <= Sim.STAGES; i++) {
-      const r = Sim.rank(i), rec = store.rec[recKey(i)];
-      if (r !== was) { was = r; const h = document.createElement('h3'); h.textContent = RANK[r]; box = document.createElement('div'); box.className = 'cells'; $('grid').append(h, box); }
-      const b = document.createElement('button'); if (r === 2) b.className = 'oni';
-      b.innerHTML = i + '<small>' + (rec ? '★'.repeat(rec.stars) : '') + '</small>'; b.setAttribute('aria-label', 'ステージ ' + i + (rec ? ' 星 ' + rec.stars : '')); b.onclick = () => start(i); box.append(b);
+      const p = spot(i), rec = recOf(i), b = document.createElement('button'), big = i % 5 === 0; total += rec ? rec.stars : 0;
+      b.className = ['', 'normal', 'oni'][Sim.rank(i)] + (rec ? ' done' : '') + (big ? ' big' : '') + (i === now ? ' now' : ''); b.dataset.n = i;
+      b.innerHTML = '<b>' + i + '</b><small>' + (rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '') + '</small>';
+      b.setAttribute('aria-label', 'ステージ ' + i + ' ' + NAMES[i - 1] + (rec ? ' 星 ' + rec.stars : '')); b.onclick = () => { Sound.wake(); Sound.se('pick'); choose(i, true); }; at(b, p.x, p.y);
+      if (big) { const g = document.createElement('div'); g.className = 'guard'; const kind = (i - 1) % 4; g.append(boss(kind, 92)); at(g, p.x > W / 2 ? p.x - 92 : p.x + 92, p.y - 6); }
     }
+    $('total').textContent = '★ ' + total + ' / 60'; $('easyTag').hidden = !store.set.easy;
+    const from = store.last || now, m = $('mapSanta'); if (!m.width || m.width === 300) paintTo(m, 'santa', 64);
+    m.style.transition = 'none'; place(from); void m.offsetWidth; m.style.transition = '';
+    choose(store.last && !recOf(store.last) ? store.last : now, false);
+  }
+  const boss = (kind, size) => { const c = document.createElement('canvas'), s = Art.sprite('boss' + kind, size, 2, beaten(kind) ? '' : 'shadow'); c.width = c.height = s.width; c.getContext('2d').drawImage(s, 0, 0); return c; };
+  function place(n) { const p = spot(n), m = $('mapSanta'); m.style.left = p.x / W * 100 + '%'; m.style.top = (p.y - 44) / MAPH * 100 + '%'; }
+  function choose(n, smooth) {
+    chosen = n; place(n); $('grid').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.n === n));
+    const kind = (n - 1) % 4, r = Sim.rank(n), rec = recOf(n), v = $('mapView'), y = spot(n).y / MAPH * $('grid').clientHeight - v.clientHeight * .52;
+    v.scrollTo({ top: y, behavior: smooth && !calm ? 'smooth' : 'auto' });
+    $('cardBoss').replaceChildren(boss(kind, 76)); $('cardRank').textContent = RANK[r]; $('cardRank').className = 'rank r' + r;
+    $('cardName').textContent = n + '. ' + NAMES[n - 1]; $('cardInfo').textContent = 'ボス: ' + (beaten(kind) ? Sim.BOSSES[kind].name : '？？？');
+    $('cardStars').textContent = '★'.repeat(rec ? rec.stars : 0) + '☆'.repeat(3 - (rec ? rec.stars : 0)); $('depart').onclick = () => start(n);
   }
   function start(n) {
     Sound.wake(); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -146,11 +181,13 @@
   // ---------- えがく ----------
   function draw(dt, now) {
     const world = S ? Math.floor((S.stage - 1) / 5) : 0;
-    if (backWorld !== world) { back = Art.backdrop(world, W, 800, k, Sim.rng(world + 5)); backWorld = world; }
+    if (backWorld !== world) { back = Art.backdrop(world, W, 800, k, Sim.rng(world + 5)); fog = Art.mist(W, 800, Math.min(1, k), Sim.rng(9)); backWorld = world; }
     scroll = (scroll + dt * (S && S.boss ? 26 : 46)) % 800;
     ctx.setTransform(k, 0, 0, k, 0, 0);
     const full = view.height / k;
     for (let y = scroll - 800; y < full; y += 800) ctx.drawImage(back, 0, y, W, 800.5);
+    drift = (drift + dt * (S && S.boss ? 60 : 105)) % 800;
+    for (let y = drift - 800; y < full; y += 800) ctx.drawImage(fog, 0, y, W, 800.5);
     if (S) {
       if (shake > 0) { shake -= dt; if (!calm) ctx.translate((Math.random() - .5) * shake * 16, (Math.random() - .5) * shake * 16); }
       ctx.translate(0, top); field(now);

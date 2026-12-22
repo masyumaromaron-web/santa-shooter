@@ -15,7 +15,7 @@
     snow: { name: '追いかけ雪玉', note: '敵を追いかける', cd: [.9, .9, .85, .8, .7], n: [1, 2, 2, 3, 4], d: [16, 14, 20, 20, 24], r: [30, 30, 36, 36, 44] },
     bell: { name: 'ベルの波', note: '広い波。敵のたまも消す', cd: [2, 1.9, 1.8, 1.6, 1.4], n: [1, 1, 1, 1, 1], d: [26, 38, 52, 68, 90], r: [46, 56, 66, 78, 95] },
     bomb: { name: 'プレゼントばくだん', note: '群れの真ん中でばくはつ', cd: [1.8, 1.8, 1.7, 1.7, 1.5], n: [1, 1, 2, 2, 3], d: [34, 50, 44, 62, 66], r: [54, 60, 62, 70, 80] },
-    beam: { name: 'オーロラビーム', note: 'たて一直線に焼きつくす', cd: [2.6, 2.5, 2.4, 2.2, 2], n: [1, 1, 1, 1, 3], d: [8, 11, 15, 20, 22], r: [13, 15, 18, 22, 22] },
+    beam: { name: 'オーロラビーム', note: 'たて一直線に焼きつくす', cd: [2.6, 2.5, 2.4, 2.3, 2.2], n: [1, 1, 1, 1, 2], d: [9, 13, 17, 21, 18], r: [13, 14, 16, 18, 18] },
     deer: { name: 'トナカイダッシュ', note: '敵に向かって走りぬける', cd: [1.6, 1.6, 1.5, 1.5, 1.3], n: [1, 2, 2, 3, 4], d: [26, 24, 34, 36, 42], r: [18, 18, 20, 20, 24] },
   };
   const PASSIVES = {
@@ -49,7 +49,7 @@
     { name: '雪だるま大王', set: ['fan', 'rain', 'wall'] },
     { name: 'ブリキのロボット', set: ['laser', 'fan', 'ring'] },
     { name: 'あらしの黒トナカイ', set: ['spiral', 'fan', 'rockets'] },
-    { name: '氷のま王', set: ['wall', 'spiral', 'laser', 'ring'] },
+    { name: '氷の王', set: ['wall', 'spiral', 'laser', 'ring'] },
   ];
   const rank = (s) => (s <= 3 ? 0 : s <= 7 ? 1 : 2); // やさしい・ふつう・おに
   const LENGTH = 92; // ボスが出るまでの秒数
@@ -294,7 +294,11 @@
       S.beamT -= DT; S.beamCd -= DT; S.src = 'beam';
       const l = S.w.beam - 1, n = WEAPONS.beam.n[l], r = WEAPONS.beam.r[l], d = WEAPONS.beam.d[l] * (1 + .2 * (S.pas.cookie || 0));
       for (let i = 0; i < n; i++) S.beams.push({ x: p.x + (i - (n - 1) / 2) * 62, y: p.y - 26, r });
-      if (S.beamCd <= 0) { S.beamCd = .1; for (const b of S.beams) for (const e of S.foes) if (!e.gone && e.y < b.y && Math.abs(e.x - b.x) < r + e.r) hurt(S, e, d); }
+      if (S.beamCd <= 0) { S.beamCd = .1; for (const b of S.beams) {
+        // 手前の敵から順に当たり、奥の敵ほど弱くなる(列を丸ごと焼けると強すぎる)
+        const hit = S.foes.filter((e) => !e.gone && e.y < b.y && Math.abs(e.x - b.x) < r + e.r).sort((a, c) => c.y - a.y); let q = d;
+        for (const e of hit) { hurt(S, e, q); q *= .82; }
+      } }
     }
     for (const s of S.shots) {
       s.t += DT; S.src = s.id;
