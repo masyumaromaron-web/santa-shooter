@@ -199,7 +199,7 @@
       b.onclick = () => { if (performance.now() - lvAt < 350) return; if (Sim.choose(S, id)) { Sound.se('pick'); $('pick').close(); prev = 0; } };
       $('cards').append(b);
     }
-    $('reroll').textContent = '選び直す(あと ' + S.rerolls + '回)'; $('reroll').disabled = !S.rerolls;
+    $('reroll').textContent = '選び直す(あと ' + S.rerolls + '回)'; $('reroll').disabled = !S.rerolls; $('reroll').hidden = !S.dice;
     if (!$('pick').open) { lvAt = performance.now(); $('pick').showModal(); }
   }
   $('reroll').onclick = () => { if (Sim.reroll(S)) { Sound.se('pick'); pickSkill(); } };
@@ -315,7 +315,7 @@
     }
     ctx.globalAlpha = .92;
     for (const s of S.shots) {
-      if (s.wave) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(s.x, s.y + s.r * .9, s.r * 1.2, -Math.PI / 2 - .85, -Math.PI / 2 + .85); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); } else if (s.id === 'star') img('star', s.x, s.y, 15);
+      if (s.wave) { ctx.globalAlpha = .92 * Math.min(1, (s.far - s.from + s.y) / 60 + .1); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(s.x, s.y + s.r * .9, s.r * 1.2, -Math.PI / 2 - .85, -Math.PI / 2 + .85); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = .92; } else if (s.id === 'star') img('star', s.x, s.y, 15);
       else if (s.id === 'meteor') { ctx.strokeStyle = 'rgba(122,211,255,.6)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * .045, s.y - s.vy * .045); ctx.stroke(); img('star', s.x, s.y, 20); }
       else if (s.id === 'spark') img('star', s.x, s.y, 13, s.t * 9); else if (s.id === 'hanabi') img('hanabi', s.x, s.y, 27, s.t * 9); else if (s.id === 'yuki') img('yuki', s.x, s.y, 36, Math.atan2(s.vy, s.vx) + Math.PI / 2); else if (s.id === 'ring') img('candy', s.x, s.y, s.r * 2.1, s.t * 12); else if (s.id === 'pal') img(s.art, s.x, s.y, s.art === 'fire' ? 28 : 15, s.art === 'fire' ? Math.atan2(s.vy, s.vx) + Math.PI / 2 : 0);
       else if (s.id === 'candy') img('candy', s.x, s.y, s.r * 2.2, s.t * 14); else if (s.id === 'snow') img('snow', s.x, s.y, 17); else if (s.bomb) img('bomb', s.x, s.y, 27, s.t * 9); else img('deer', s.x, s.y, s.r * 2.3);

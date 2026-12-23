@@ -13,7 +13,7 @@
     star: { name: '星のつぶて', note: 'まっすぐ飛ぶ', cd: [.2, .2, .2, .19, .17], n: [1, 2, 3, 4, 5], d: [10, 9, 9, 10, 12], r: [7, 7, 7, 7, 7] },
     candy: { name: 'キャンディブーメラン', note: '敵を通りぬけて、帰ってくる', cd: [1.2, 1.1, 1.1, 1, .9], n: [1, 2, 2, 3, 4], d: [28, 28, 40, 42, 50], r: [15, 17, 17, 19, 22] },
     snow: { name: '追いかけ雪玉', note: '敵を追いかける', cd: [.9, .9, .85, .8, .7], n: [1, 2, 2, 3, 4], d: [16, 14, 20, 20, 24], r: [30, 30, 36, 36, 44] },
-    bell: { name: 'ベルの波', note: '広い波。敵のたまも消す', cd: [3.8, 3.7, 3.6, 3.4, 3.2], n: [1, 1, 1, 1, 1], d: [22, 30, 40, 52, 66], r: [46, 56, 66, 78, 95] },
+    bell: { name: 'ベルの波', note: '近くに広がる波。敵のたまも消す', cd: [3.8, 3.7, 3.6, 3.4, 3.2], n: [1, 1, 1, 1, 1], d: [22, 30, 40, 52, 66], r: [46, 56, 66, 78, 95] },
     bomb: { name: 'プレゼントばくだん', note: '群れの真ん中でばくはつ', cd: [1.8, 1.8, 1.7, 1.7, 1.5], n: [1, 1, 2, 2, 3], d: [34, 50, 44, 62, 66], r: [54, 60, 62, 70, 80] },
     beam: { name: 'オーロラビーム', note: 'たて一直線に焼きつくす', cd: [2.6, 2.5, 2.4, 2.3, 2.2], n: [1, 1, 1, 1, 2], d: [9, 13, 17, 21, 18], r: [13, 14, 16, 18, 18] },
     deer: { name: 'トナカイダッシュ', note: '敵に向かって走りぬける', cd: [1.6, 1.6, 1.5, 1.5, 1.3], n: [1, 2, 2, 3, 4], d: [26, 24, 34, 36, 42], r: [18, 18, 20, 20, 24] },
@@ -116,7 +116,7 @@
     power: { name: '力の手ぶくろ', cost: steps(20, 20, 5), text: (n) => 'こうげきの強さ +' + n + '%' },
     heart: { name: 'がんじょうなそり', cost: [150, 400, 800], text: (n) => 'ハート +' + n },
     magnet: { name: '磁石のベルト', cost: steps(10, 15, 10), text: (n) => '結晶を集める広さ +' + n * 5 + '%' },
-    dice: { name: 'ふしぎなサイコロ', cost: [40, 90, 160], text: (n) => 'スキルの選び直し +' + n + '回' },
+    dice: { name: 'ふしぎなサイコロ', cost: [300, 600, 1000], text: (n) => 'スキルの選び直し +' + n + '回' },
     angel: { name: '復活のベル', cost: [1000], text: () => 'ハートがなくなっても、1回だけ復活' },
   };
   /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。途中でやめたら、その7割。 */
@@ -129,7 +129,7 @@
       stage, d, easy, W, H, t: 0, rand: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed), plan: plan(stage), next: 0, state: 'play',
       p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: hearts, max: hearts, inv: 1, shield: 0, shieldCd: 0 },
       foes: [], shots: [], bullets: [], gems: [], beams: [], lasers: [], ev: [],
-      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3 + (up.dice || 0), choices: null, boss: null, hits: 0, kills: 0, free: stage >= 8 ? 2 : 1, id: 1,
+      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: up.dice || 0, dice: up.dice || 0, choices: null, boss: null, hits: 0, kills: 0, free: stage >= 8 ? 2 : 1, id: 1,
       tally: {}, mixed: [], pal: PALS[opt.pal] ? { id: opt.pal, v: PALS[opt.pal].v(clamp(opt.palLv || 1, 1, 10)), x: W / 2 - 34, y: H - 92, cd: 3 } : null,
       power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
       oni: stage >= 8 ? Math.min(1, (stage - 7) / 13) : 0, // おにの強さ 0〜1
@@ -361,6 +361,8 @@
     S.ev.push({ k: 'blast', x, y, r });
     for (const e of S.foes) if (!e.gone && Math.hypot(e.x - x, e.y - y) < r + e.r) hurt(S, e, d);
   }
+  /** ベルの波が届くきょり。画面のいちばん下から出すと、ちょうど真ん中で消える。 */
+  const waveFar = (S) => S.H / 2 - 58;
   function fire(S, id) {
     const w = spec(id), l = S.w[id] - 1, p = S.p, n = w.n[l], d = w.d[l] * (1 + .2 * (S.pas.cookie || 0)), r = w.r[l], add = (o) => S.shots.push(Object.assign({ id, d, r, t: 0, x: p.x, y: p.y - 24 }, o));
     if (id === 'star') for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; add({ x: p.x + k * 11, vx: k * (l > 3 ? 14 : 5), vy: -640 }); }
@@ -370,7 +372,7 @@
     else if (id === 'yuki') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 230, vy: -160, r: 14, splash: r, home: 380 });
     else if (id === 'parade') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 92, vy: -760, pierce: true, back: true, seen: {} });
     else if (id === 'ring') for (let i = 0; i < n; i++) add({ vx: 0, vy: 0, pierce: true, seen: {}, orbit: i * Math.PI * 2 / n, wipe: i % 2 === 0 });
-    else if (id === 'bell') { add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true }); }
+    else if (id === 'bell') { add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true, from: p.y - 24, far: waveFar(S) }); }
     else if (id === 'bomb' || id === 'hanabi') {
       const used = [];
       for (let i = 0; i < n; i++) {
@@ -382,7 +384,7 @@
         if (best.type !== 'boss') used.push(best.id);
         add({ bomb: true, x0: p.x, y0: p.y, x1: best.x + (i ? (S.rand() - .5) * 30 : 0), y1: best.y + (best.v && best.type !== 'nut' ? best.v * .5 : 0), life: .5 + i * .1, r: 11, splash: r, burst: id === 'hanabi' ? 6 + l : 0 });
       }
-    } else if (id === 'beam' || id === 'aurora') { S.beamT = .75; S.beamCd = 0; S.beamOf = { id, n, r, d }; if (id === 'aurora') add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true, r: 80, d: d * 2.5 }); }
+    } else if (id === 'beam' || id === 'aurora') { S.beamT = .75; S.beamCd = 0; S.beamOf = { id, n, r, d }; if (id === 'aurora') add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true, from: p.y - 24, far: waveFar(S), r: 80, d: d * 2.5 }); }
     else if (id === 'deer') {
       const skip = [];
       for (let i = 0; i < n; i++) { const e = near(S, p.x, p.y, skip) || near(S, p.x, p.y); if (e && e.type !== 'boss') skip.push(e.id); const x = p.x + (i - (n - 1) / 2) * 46, y = S.H + 20, a = e ? Math.atan2(e.y - y, e.x - x) : -Math.PI / 2; add({ x, y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, pierce: true, seen: {} }); }
@@ -411,13 +413,14 @@
       if (s.bomb) { const u = s.t / s.life; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - Math.sin(u * Math.PI) * 46; if (u >= 1) { s.gone = true; blast(S, s.x1, s.y1, s.splash, s.d); const seen = {}; for (let i = 0; i < s.burst; i++) { const a = i * Math.PI * 2 / s.burst + s.x1; S.shots.push({ id: 'spark', d: s.d * .35, r: 7, t: 0, x: s.x1, y: s.y1, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, die: .5, pierce: true, seen }); } } continue; }
       if (s.die && s.t > s.die) { s.gone = true; continue; }
       if (s.orbit !== undefined) {
-        const R = 40 + s.t * 190, a = s.orbit + s.t * 3.4; s.x = p.x + Math.cos(a) * R; s.y = p.y - 10 + Math.sin(a) * R; if (R > 420) s.gone = true;
+        const R = 40 + s.t * 190, a = s.orbit + s.t * 3.4; s.x = p.x + Math.cos(a) * R; s.y = p.y - 10 + Math.sin(a) * R; if (R > 420) s.gone = true; if (R > waveFar(S)) s.wipe = false;
       } else if (s.home) {
         const e = near(S, s.x, s.y);
         if (e) { const a = Math.atan2(e.y - s.y, e.x - s.x), k = Math.min(1, DT * (3 + s.t * 10)); s.vx += (Math.cos(a) * s.home - s.vx) * k; s.vy += (Math.sin(a) * s.home - s.vy) * k; } else s.vy -= 300 * DT;
         if (s.t > 3) s.gone = true;
       } else if (s.back) { s.vy += 760 * DT; if (s.vy > 0) s.vx += (p.x - s.x) * 5 * DT; if (s.vy > 0 && s.y > p.y) s.gone = true; }
       s.x += s.vx * DT; s.y += s.vy * DT;
+      if (s.far && s.from - s.y >= s.far) { s.gone = true; continue; }
       if (s.orbit === undefined && (s.y < -50 || s.x < -60 || s.x > W + 60 || s.y > S.H + 60)) { s.gone = true; continue; }
       if (s.wave) for (const b of S.bullets) if (Math.abs(b.x - s.x) < s.r && Math.abs(b.y - s.y) < 16) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); }
       if (s.wipe) for (const b of S.bullets) if (!b.gone && (b.x - s.x) ** 2 + (b.y - s.y) ** 2 < (b.r + s.r * .6) ** 2) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); }
