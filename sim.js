@@ -1,7 +1,7 @@
 // 戦いの計算だけをする部分。画面も音も使わないので、Node でも動く(自動プレイで難しさを調べるため)。
 (function (root) {
   'use strict';
-  const W = 360, DT = 1 / 60, STAGES = 20;
+  const W = 360, DT = 1 / 60, STAGES = 40;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   function rng(s) {
     return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -44,30 +44,40 @@
   const FOES = {
     soot: { hp: 12, r: 14, gem: 1 }, bat: { hp: 15, r: 13, gem: 1 }, snowman: { hp: 42, r: 18, gem: 3 },
     rocket: { hp: 20, r: 13, gem: 1 }, box: { hp: 130, r: 24, gem: 8 }, nut: { hp: 48, r: 17, gem: 3 },
+    top: { hp: 44, r: 16, gem: 3 }, jelly: { hp: 62, r: 21, gem: 3 }, drop: { hp: 14, r: 11, gem: 1 }, ember: { hp: 34, r: 15, gem: 3 }, ufo: { hp: 58, r: 18, gem: 3 },
   };
   const BOSSES = [
     { name: '雪だるま大王', set: ['fan', 'rain', 'wall'] },
     { name: 'ブリキのロボット', set: ['laser', 'fan', 'ring'] },
     { name: 'あらしの黒トナカイ', set: ['spiral', 'fan', 'rockets'] },
     { name: '氷の王', set: ['wall', 'spiral', 'laser', 'ring'] },
+    { name: 'ねじまき大王', set: ['cross', 'tops', 'laser'] },
+    { name: 'おかしの女王', set: ['bubble', 'side', 'rain'] },
+    { name: '火の山のりゅう', set: ['breath', 'ring', 'rockets', 'fan'] },
+    { name: '宇宙大王', set: ['side', 'cross', 'laser', 'breath', 'spiral'] },
   ];
-  const rank = (s) => (s <= 3 ? 0 : s <= 7 ? 1 : 2); // やさしい・ふつう・おに
+  const rank = (s) => (s <= 3 ? 0 : s <= 7 ? 1 : s <= 30 ? 2 : 3); // やさしい・ふつう・おに・大おに
+  const bossOf = (s) => (s - 1) % 4 + (s > 20 ? 4 : 0);
+  /** 強さの数字。21からは新しい敵に慣れるため少しもどし、その後はゆっくり上がる。 */
+  const level = (s) => (s <= 20 ? s : 17 + (s - 21) * .4);
   const LENGTH = 92; // 敵の群れを出し終える目安の秒数。敵がいなくなって3秒でボスが来る
 
   /** ステージごとの敵の出かた。毎回同じなので、おぼえて上手になれる。 */
   function plan(stage) {
     const R = rng(stage * 7919), out = [];
     const open = ['soot', 'bat', ...(stage >= 2 ? ['snowman'] : []), ...(stage >= 3 ? ['rocket'] : []), ...(stage >= 4 ? ['nut'] : []), ...(stage >= 5 ? ['box'] : [])];
+    const fresh = ['top', 'jelly', 'ember', 'ufo'].slice(0, Math.max(0, Math.ceil((stage - 20) / 5))), lv = level(stage); // その世界の新しい敵
     let last = '';
     for (let i = 0; i < 12; i++) {
       const at = 1.5 + i * 7.4;
       let type = i === 0 ? 'soot' : i === 1 ? 'bat' : open[Math.floor(R() * open.length)];
+      if (fresh.length && (i === 1 || (i > 1 && R() < .5))) type = i % 3 === 1 ? fresh[fresh.length - 1] : fresh[Math.floor(R() * fresh.length)];
       if (type === last) type = open[(open.indexOf(type) + 1) % open.length];
       last = type;
       out.push({ at, type, k: i });
       // 後ろのステージほど、別の群れが重なる
-      if (R() < .35 + stage * .03) out.push({ at: at + 2.6, type: R() < .5 ? 'soot' : 'bat', k: i });
-      if (stage >= 8 && i > 1 && R() < .3 + (stage - 8) * .055) out.push({ at: at + 4.4, type: ['snowman', 'rocket', 'nut'][Math.floor(R() * 3)], k: i });
+      if (R() < .35 + lv * .03) out.push({ at: at + 2.6, type: R() < .5 ? 'soot' : 'bat', k: i });
+      if (stage >= 8 && i > 1 && R() < .3 + (lv - 8) * .055) out.push({ at: at + 4.4, type: ['snowman', 'rocket', 'nut'][Math.floor(R() * 3)], k: i });
     }
     return out.sort((a, b) => a.at - b.at);
   }
@@ -84,19 +94,19 @@
     angel: { name: '復活のベル', cost: [1000], text: () => 'ハートがなくなっても、1回だけ復活' },
   };
   /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。途中でやめたら、その7割。 */
-  const reward = (S) => Math.floor((S.kills / 8 + (S.state === 'win' ? 10 + S.stage * 2 : 0)) * (S.state === 'play' ? 49 : 70) / 100);
+  const reward = (S) => Math.floor((S.kills / 8 + (S.state === 'win' ? 10 + Math.min(20, S.stage) * 2 + Math.max(0, S.stage - 20) * .5 : 0)) * (S.state === 'play' ? 49 : 70) / 100);
 
   function create(stage, opt) {
     opt = opt || {};
-    const easy = !!opt.easy, H = clamp(opt.H || 640, 480, 800), up = opt.up || {}, hearts = (easy ? 9 : stage >= 8 ? 4 : 5) + (up.heart || 0);
+    const easy = !!opt.easy, H = clamp(opt.H || 640, 480, 800), up = opt.up || {}, d = level(stage), hearts = (easy ? 9 : stage >= 8 ? 4 : 5) + (up.heart || 0);
     return {
-      stage, easy, W, H, t: 0, rand: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed), plan: plan(stage), next: 0, state: 'play',
+      stage, d, easy, W, H, t: 0, rand: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed), plan: plan(stage), next: 0, state: 'play',
       p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: hearts, max: hearts, inv: 1, shield: 0, shieldCd: 0 },
       foes: [], shots: [], bullets: [], gems: [], beams: [], lasers: [], ev: [],
       w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3 + (up.dice || 0), choices: null, boss: null, hits: 0, kills: 0, free: (stage >= 8 ? 2 : 1) + (up.bag || 0), id: 1,
       power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
-      oni: stage >= 8 ? (stage - 7) / 13 : 0, // おにの強さ 0〜1
-      bulletV: (100 + stage * 4) * (easy ? .68 : 1), hpK: (1 + (stage - 1) * .075 + Math.max(0, stage - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
+      oni: stage >= 8 ? Math.min(1, (stage - 7) / 13) : 0, // おにの強さ 0〜1
+      bulletV: (100 + d * 4) * (easy ? .68 : 1), hpK: (1 + (d - 1) * .075 + Math.max(0, d - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
     };
   }
 
@@ -140,7 +150,7 @@
     S.foes.push(e); return e;
   }
   function wave(S, g) {
-    const R = S.rand, s = S.stage, big = Math.min(1, s / 14);
+    const R = S.rand, s = S.d, big = Math.min(1, s / 14);
     if (g.type === 'soot') {
       // よこ1れつ。必ず2マス分のすき間がある
       const rows = 3 + Math.round(big * 2);
@@ -157,10 +167,23 @@
     } else if (g.type === 'nut') {
       const n = 3 + Math.round(big * 2), side = R() < .5 ? -1 : 1;
       for (let i = 0; i < n; i++) foe(S, 'nut', side < 0 ? -20 - i * 62 : W + 20 + i * 62, 108 + (i % 2) * 46, { v: -side * (58 + big * 18), cd: 1.2 + i * .35 });
+    } else if (g.type === 'top') {
+      // かべではね返りながら下りてくる
+      const n = 3 + Math.round(big * 2), side = R() < .5 ? -1 : 1;
+      for (let i = 0; i < n; i++) foe(S, 'top', side < 0 ? 40 : W - 40, -20 - i * 70, { v: 66, vx: -side * 125 });
+    } else if (g.type === 'jelly') {
+      const n = 2 + Math.round(big * 2);
+      for (let i = 0; i < n; i++) foe(S, 'jelly', W * (i + .5) / n, -24 - (i % 2) * 70, { v: 50 });
+    } else if (g.type === 'ember') {
+      const n = 3 + Math.round(big * 2);
+      for (let i = 0; i < n; i++) foe(S, 'ember', 40 + R() * (W - 80), -20 - i * 85, { v: 78 });
+    } else if (g.type === 'ufo') {
+      const n = 2 + Math.round(big);
+      for (let i = 0; i < n; i++) foe(S, 'ufo', W * (i + 1) / (n + 1), -20 - i * 20, { ty: 84 + i * 46, tx: W * (i + 1) / (n + 1), cd: 1.4 + i * .5 });
     } else foe(S, 'box', 70 + R() * (W - 140), -30, { v: 30, cd: 2 });
   }
 
-  const cap = (S) => (S.boss ? 110 : 30 + S.stage * 3);
+  const cap = (S) => (S.boss ? 110 : 30 + S.d * 3);
   function shoot(S, x, y, ang, v, r) {
     if (S.bullets.length >= cap(S)) return;
     S.bullets.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r: r || 6 });
@@ -180,7 +203,7 @@
     else if (e.type === 'snowman') {
       if (e.t < 9) e.y += (e.ty - e.y) * Math.min(1, DT * 2.4); else e.y += 70 * DT;
       if (e.cd <= 0 && e.t < 9) {
-        e.cd = (2.5 - Math.min(.9, S.stage * .045)) * slow;
+        e.cd = (2.5 - Math.min(.9, S.d * .045)) * slow;
         if (canShoot(S, e)) { const n = S.stage < 6 ? 1 : S.stage < 13 ? 3 : 5, a = aim(S, e); for (let i = 0; i < n; i++) shoot(S, e.x, e.y + 8, a + (i - (n - 1) / 2) * .3, v); }
       }
     } else if (e.type === 'rocket') {
@@ -189,18 +212,32 @@
       if (u < .65) { e.y = Math.min(26, e.y + 150 * DT); e.x += clamp(S.p.x - e.x, -190 * DT, 190 * DT); e.warn = 1; } else if (u < 1.15) e.warn = 2; else { e.warn = 0; e.y += 520 * (S.easy ? .7 : 1) * DT; }
     } else if (e.type === 'nut') {
       e.x += e.v * DT;
-      if (e.cd <= 0) { e.cd = (1.7 - Math.min(.8, S.stage * .04)) * slow; if (e.x > 0 && e.x < W && canShoot(S, e)) shoot(S, e.x, e.y + 14, Math.PI / 2, v * 1.1); }
+      if (e.cd <= 0) { e.cd = (1.7 - Math.min(.8, S.d * .04)) * slow; if (e.x > 0 && e.x < W && canShoot(S, e)) shoot(S, e.x, e.y + 14, Math.PI / 2, v * 1.1); }
       if ((e.v > 0 && e.x > W + 30) || (e.v < 0 && e.x < -30)) e.gone = true;
     } else if (e.type === 'box') {
       e.y += e.v * DT;
       if (e.cd <= 0) { e.cd = 2.8 * slow; if (canShoot(S, e)) { const o = S.rand() * 6; for (let i = 0; i < 9; i++) shoot(S, e.x, e.y, o + i * Math.PI * 2 / 9, v * .8); } }
+    }
+    else if (e.type === 'top') { e.y += e.v * DT; if (e.y > 0) e.x += e.vx * DT; if ((e.x < 18 && e.vx < 0) || (e.x > W - 18 && e.vx > 0)) e.vx *= -1; }
+    else if (e.type === 'jelly') { e.y += e.v * DT; e.x = clamp(e.x0 + Math.sin(e.t * 1.5) * 22, 22, W - 22); }
+    else if (e.type === 'drop') { e.y += e.v * DT; e.vx *= .985; e.x = clamp(e.x + e.vx * DT, 12, W - 12); }
+    else if (e.type === 'ember') {
+      // 早く倒さないと、画面の中ほどではじける
+      e.y += e.v * DT; e.warn2 = e.y > S.H * .27;
+      if (e.y > S.H * .4) { e.gone = true; S.ev.push({ k: 'blast', x: e.x, y: e.y, r: 34 }); if (canShoot(S, e)) { const n = S.easy ? 5 : 8, o = S.rand() * 6; for (let i = 0; i < n; i++) shoot(S, e.x, e.y, o + i * Math.PI * 2 / n, v * .75); } }
+    } else if (e.type === 'ufo') {
+      // すばやく横へ動いてから、2発うつ
+      if (e.t < 10) e.y += (e.ty - e.y) * Math.min(1, DT * 2.4); else e.y -= 130 * DT;
+      if (e.t > 10 && e.y < -30) e.gone = true;
+      e.x += (e.tx - e.x) * Math.min(1, DT * 5);
+      if (e.cd <= 0 && e.t < 10) { e.cd = 1.9 * slow; if (canShoot(S, e)) { const a = aim(S, e); for (const q of [-.16, .16]) shoot(S, e.x, e.y + 8, a + q, v * 1.05, 5); } e.tx = 30 + S.rand() * (W - 60); }
     }
     if (e.y > S.H + 40) e.gone = true;
   }
 
   // ---------- ボス ----------
   function spawnBoss(S) {
-    const kind = (S.stage - 1) % 4, hp = 4600 * S.hpK * (1 + S.stage * .06);
+    const kind = bossOf(S.stage), hp = 4600 * S.hpK * (1 + S.d * .06) * (S.stage > 20 ? .88 : 1);
     S.bossAt = S.t; S.boss = { id: S.id++, type: 'boss', kind, name: BOSSES[kind].name, x: W / 2, y: -70, r: 44, hp, max: hp, t: 0, hit: 0, n: -1, pt: 2.2, rest: true, cd: 0, gem: 0 };
     S.foes.push(S.boss); S.ev.push({ k: 'boss' });
   }
@@ -223,6 +260,19 @@
       return 2.1 - q * .3;
     },
     rockets(S, b, q) { for (let i = 0; i < 2 + Math.round(q * 2); i++) foe(S, 'rocket', 30 + S.rand() * (W - 60), -30, { wait: i * .7, hp: 40, gem: 0 }); return 4; },
+    // 風車: まわる向きが、とちゅうで逆になる
+    cross(S, b, q) { b.turn = (b.turn || 0) + 1; b.a = (b.a || 0) + (b.turn % 16 < 8 ? .17 : -.17); const n = 6 + Math.round(q * 3); for (let i = 0; i < n; i++) shoot(S, b.x, b.y, b.a + i * Math.PI * 2 / n, S.bulletV * .85, 6); return .5 - q * .1; },
+    tops(S, b, q) { const n = q > .6 ? 3 : 2; for (let i = 0; i < n; i++) foe(S, 'top', i % 2 ? W - 30 : 30, -20 - i * 60, { v: 105, vx: i % 2 ? -130 : 130, hp: 90, gem: 0 }); PATTERN.fan(S, b, q * .4); return 2.8; },
+    bubble(S, b, q) { const n = q > .55 ? 4 : 3, a = aim(S, b); for (let i = 0; i < n; i++) shoot(S, b.x, b.y + 20, a + (i - (n - 1) / 2) * .42, S.bulletV * .8, 13); return 1.05 - q * .25; },
+    // 横からのかべ: サンタから遠いほうの横から来る
+    side(S, b, q) {
+      const half = 56 - q * 8, left = S.p.x > W / 2;
+      b.gap = clamp((b.gap === undefined ? S.p.y : b.gap) + (S.rand() - .5) * 200, 260, S.H - 34 - half);
+      for (let y = 210; y < S.H; y += 25) if (Math.abs(y - b.gap) > half) shoot(S, left ? -8 : W + 8, y, left ? 0 : Math.PI, S.bulletV * .85, 6);
+      return 2 - q * .3;
+    },
+    // 火のいき: 左右にふりながら、はき続ける
+    breath(S, b, q) { b.sw = (b.sw || 0) + .13; shoot(S, b.x, b.y + 26, Math.PI / 2 + Math.sin(b.sw) * .85, S.bulletV * 1.2, 7); return .13 - q * .02; },
   };
   function moveBoss(S, b) {
     b.t += DT; b.hit = Math.max(0, b.hit - DT);
@@ -236,7 +286,7 @@
       if (b.rest) b.pt = S.easy ? 2 : 1.3; else { b.n++; b.pt = 6; b.cd = 0; }
     }
     if (!b.rest && b.cd <= 0) {
-      const set = BOSSES[b.kind].set, q = clamp((S.stage - 1) / 19 * .85 + (angry ? .2 : 0) - (S.easy ? .3 : 0), 0, 1);
+      const set = BOSSES[b.kind].set, q = clamp((S.d - 1) / 19 * .85 + (angry ? .2 : 0) - (S.easy ? .3 : 0), 0, 1);
       b.pattern = set[b.n % set.length];
       b.cd = PATTERN[b.pattern](S, b, q) * (S.easy ? 1.35 : 1);
     }
@@ -253,7 +303,7 @@
 
   // ---------- こうげき ----------
   function hurt(S, e, d) {
-    if (e.gone || e.y < -10) return;
+    if (e.gone || e.y < -10 || (e.type === 'drop' && e.t < .15)) return;
     d *= S.power; e.hp -= d; e.hit = .08; S.ev.push({ k: 'hit', x: e.x, y: e.y });
     if (S.dealt) S.dealt[S.src] = (S.dealt[S.src] || 0) + d;
     if (e.hp > 0) return;
@@ -261,7 +311,9 @@
     if (e.type === 'boss') { S.state = 'win'; S.bullets = []; S.lasers = []; S.ev.push({ k: 'win', x: e.x, y: e.y }); return; }
     // おにでは、撃つ敵を倒すと最後に1発うち返す
     if (S.oni && (e.type === 'nut' || e.type === 'snowman' || (e.type === 'soot' && S.rand() < S.oni * .3)) && canShoot(S, e)) shoot(S, e.x, e.y, aim(S, e), S.bulletV * .85, 5);
-    S.kills++; S.ev.push({ k: 'pop', x: e.x, y: e.y, r: e.r, type: e.type });
+    // ゼリーは小さな2つに分かれる
+    if (e.type === 'jelly') for (const q of [-1, 1]) foe(S, 'drop', e.x + q * 8, e.y, { v: 74, vx: q * 95 });
+    if (e.type !== 'drop') S.kills++; S.ev.push({ k: 'pop', x: e.x, y: e.y, r: e.r, type: e.type });
     if (e.gem) S.gems.push({ x: e.x, y: e.y, v: e.gem, t: 0 });
     if (e.type === 'box' && S.p.hp < S.p.max && S.rand() < .4) S.gems.push({ x: e.x + 16, y: e.y, v: 0, heart: true, t: 0 });
   }
@@ -392,6 +444,6 @@
     if (S.state === 'play' && S.xp >= S.need) { S.xp -= S.need; S.lv++; S.need = Math.round(5 + S.lv * 2.2); S.state = 'choose'; roll(S); S.ev.push({ k: 'level' }); }
   }
 
-  const api = { W, DT, STAGES, LENGTH, WEAPONS, PASSIVES, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, plan, rng };
+  const api = { W, DT, STAGES, LENGTH, WEAPONS, PASSIVES, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, bossOf, plan, rng };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(this);

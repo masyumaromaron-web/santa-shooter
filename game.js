@@ -7,7 +7,7 @@
   // 工場ができる前にクリアしていた分は、星1つにつき10こ
   if (typeof store.gifts !== 'number') store.gifts = Object.values(store.rec).reduce((a, r) => a + (r.stars || 0) * 10, 0);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const RANK = ['やさしい', 'ふつう', 'おに'];
+  const RANK = ['やさしい', 'ふつう', 'おに', '大おに'];
   const recKey = (n) => (store.set.easy ? 'e' : '') + n;
 
   // ---------- 画面の大きさ ----------
@@ -62,20 +62,22 @@
   /** 遊んだ分のプレゼントを受け取る。途中でやめても、倒した分はもらえる。 */
   function bank() { if (!S || S.banked) return 0; S.banked = true; const n = Sim.reward(S); store.gifts += n; save(); return n; }
   // ---------- ステージの地図 ----------
-  const NAMES = ['雪の広場', 'パン屋の通り', '大きな時計台', 'ねむる駅', '町の門', '森の入口', 'リスの小道', 'まよいの森', '古い山小屋', '大もみの木', '氷の川', 'つららの道', '青いどうくつ', 'ふぶきの谷', '光る氷山', '黒い雲', 'かみなり橋', '赤い月', '城の門', '氷の王の城'];
-  const STEP = 92, GAP = 74, LAND = STEP * 5 + GAP, FOOT = 200, MAPH = LAND * 4 + FOOT; // FOOT: いちばん下の余白(選んだステージの札がかぶる分)
+  const NAMES = ['雪の広場', 'パン屋の通り', '大きな時計台', 'ねむる駅', '町の門', '森の入口', 'リスの小道', 'まよいの森', '古い山小屋', '大もみの木', '氷の川', 'つららの道', '青いどうくつ', 'ふぶきの谷', '光る氷山', '黒い雲', 'かみなり橋', '赤い月', '城の門', '氷の王の城',
+    'つみ木の門', '線路の橋', 'こまの広場', '人形の家', 'ねじまき工場', 'クッキーの海岸', 'わたあめの野原', 'ゼリーの池', 'チョコの川', 'ケーキの城',
+    '湯けむりの村', '石の谷', '赤い川', 'けむりの道', '火の山の頂上', '流れ星の道', '月のうら側', 'こわれた宇宙船', '光の輪', '宇宙の果て'];
+  const WORLDS = Sim.STAGES / 5, STEP = 92, GAP = 74, LAND = STEP * 5 + GAP, FOOT = 200, MAPH = LAND * WORLDS + FOOT; // FOOT: いちばん下の余白(選んだステージの札がかぶる分)
   const spot = (n) => ({ x: W / 2 + Math.sin((n - 1) * 1.25 + .5) * 108, y: MAPH - FOOT - 18 - (n - 1) * STEP - Math.floor((n - 1) / 5) * GAP });
   const recOf = (n) => store.rec[recKey(n)];
-  const beaten = (kind) => { for (let i = kind + 1; i <= Sim.STAGES; i += 4) if (store.rec[i] || store.rec['e' + i]) return true; return false; };
+  const beaten = (kind) => { for (let i = 1; i <= Sim.STAGES; i++) if (Sim.bossOf(i) === kind && (store.rec[i] || store.rec['e' + i])) return true; return false; };
   let chosen = 0, mapK = 0;
   function paintMap() {
     const c = $('mapArt'), q = Math.min(2, k); if (mapK === q) return; mapK = q;
     c.width = Math.round(W * q); c.height = Math.round(MAPH * q); const x = c.getContext('2d'); x.scale(q, q);
-    for (let w = 0; w < 4; w++) { const h = LAND + (w ? 60 : FOOT); x.drawImage(Art.backdrop(w, W, 800, q, Sim.rng(w + 5)), 0, 0, W * q, h * q, 0, MAPH - FOOT - (w + 1) * LAND, W, h); }
+    for (let w = 0; w < WORLDS; w++) { const h = LAND + (w ? 60 : FOOT); x.drawImage(Art.backdrop(w, W, 800, q, Sim.rng(w + 5)), 0, 0, W * q, h * q, 0, MAPH - FOOT - (w + 1) * LAND, W, h); }
     // 世界のさかい目は雲でつなぐ
-    for (let w = 1; w < 4; w++) { const y = MAPH - FOOT - w * LAND + 34, R = Sim.rng(w * 7); for (const [dy, col] of [[-9, 'rgba(120,140,200,.55)'], [0, 'rgba(190,205,240,.75)'], [11, '#e3ebff']]) { x.fillStyle = col; for (let i = -1; i < 13; i++) { x.beginPath(); x.ellipse(i * 31 + R() * 12, y + dy, 26 + R() * 10, 13 + R() * 8, 0, 0, 7); x.fill(); } } }
+    for (let w = 1; w < WORLDS; w++) { const y = MAPH - FOOT - w * LAND + 34, R = Sim.rng(w * 7); for (const [dy, col] of [[-9, 'rgba(120,140,200,.55)'], [0, 'rgba(190,205,240,.75)'], [11, '#e3ebff']]) { x.fillStyle = col; for (let i = -1; i < 13; i++) { x.beginPath(); x.ellipse(i * 31 + R() * 12, y + dy, 26 + R() * 10, 13 + R() * 8, 0, 0, 7); x.fill(); } } }
     // 通り道
-    x.beginPath(); for (let n = 1; n < 20; n++) { const a = spot(n), b = spot(n + 1), m = (a.y + b.y) / 2; if (n === 1) x.moveTo(a.x, a.y); x.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); }
+    x.beginPath(); for (let n = 1; n < Sim.STAGES; n++) { const a = spot(n), b = spot(n + 1), m = (a.y + b.y) / 2; if (n === 1) x.moveTo(a.x, a.y); x.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); }
     x.lineCap = 'round'; x.lineWidth = 13; x.strokeStyle = 'rgba(10,12,44,.5)'; x.stroke(); x.lineWidth = 6; x.strokeStyle = '#ffe9b0'; x.setLineDash([1, 14]); x.stroke(); x.setLineDash([]);
   }
   function stages() {
@@ -86,12 +88,12 @@
     let total = 0; const now = nextStage();
     for (let i = 1; i <= Sim.STAGES; i++) {
       const p = spot(i), rec = recOf(i), b = document.createElement('button'), big = i % 5 === 0; total += rec ? rec.stars : 0;
-      b.className = ['', 'normal', 'oni'][Sim.rank(i)] + (rec ? ' done' : '') + (big ? ' big' : '') + (i === now ? ' now' : ''); b.dataset.n = i;
+      b.className = ['', 'normal', 'oni', 'oni dai'][Sim.rank(i)] + (rec ? ' done' : '') + (big ? ' big' : '') + (i === now ? ' now' : ''); b.dataset.n = i;
       b.innerHTML = '<b>' + i + '</b><small>' + (rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '') + '</small>';
       b.setAttribute('aria-label', 'ステージ ' + i + ' ' + NAMES[i - 1] + (rec ? ' 星 ' + rec.stars : '')); b.onclick = () => { Sound.wake(); Sound.se('pick'); choose(i, true); }; at(b, p.x, p.y);
-      if (big) { const g = document.createElement('div'); g.className = 'guard'; const kind = (i - 1) % 4; g.append(boss(kind, 92)); at(g, p.x > W / 2 ? p.x - 92 : p.x + 92, p.y - 6); }
+      if (big) { const g = document.createElement('div'); g.className = 'guard'; const kind = Sim.bossOf(i); g.append(boss(kind, 92)); at(g, p.x > W / 2 ? p.x - 92 : p.x + 92, p.y - 6); }
     }
-    $('mapShop').replaceChildren(icon('bomb', 28)); $('mapShop').className = 'round' + (canBuy() ? ' can' : ''); $('total').textContent = '★ ' + total + ' / 60'; $('easyTag').hidden = !store.set.easy;
+    $('mapShop').replaceChildren(icon('bomb', 28)); $('mapShop').className = 'round' + (canBuy() ? ' can' : ''); $('total').textContent = '★ ' + total + ' / ' + Sim.STAGES * 3; $('easyTag').hidden = !store.set.easy;
     const from = store.last || now, m = $('mapSanta'); if (!m.width || m.width === 300) paintTo(m, 'santa', 64);
     m.style.transition = 'none'; place(from); void m.offsetWidth; m.style.transition = '';
     choose(store.last && !recOf(store.last) ? store.last : now, false);
@@ -100,7 +102,7 @@
   function place(n) { const p = spot(n), m = $('mapSanta'); m.style.left = p.x / W * 100 + '%'; m.style.top = (p.y - 44) / MAPH * 100 + '%'; }
   function choose(n, smooth) {
     chosen = n; place(n); $('grid').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.n === n));
-    const kind = (n - 1) % 4, r = Sim.rank(n), rec = recOf(n), v = $('mapView'), y = spot(n).y / MAPH * $('grid').clientHeight - v.clientHeight * .52;
+    const kind = Sim.bossOf(n), r = Sim.rank(n), rec = recOf(n), v = $('mapView'), y = spot(n).y / MAPH * $('grid').clientHeight - v.clientHeight * .52;
     v.scrollTo({ top: y, behavior: smooth && !calm ? 'smooth' : 'auto' });
     $('cardBoss').replaceChildren(boss(kind, 76)); $('cardRank').textContent = RANK[r]; $('cardRank').className = 'rank r' + r;
     $('cardName').textContent = n + '. ' + NAMES[n - 1]; $('cardInfo').textContent = 'ボス: ' + (beaten(kind) ? Sim.BOSSES[kind].name : '？？？');
@@ -143,7 +145,7 @@
 
   function finish() {
     const win = S.state === 'win', n = S.stage, stars = S.hits === 0 ? 3 : S.hits <= 2 ? 2 : 1;
-    paintTo($('resultArt'), win ? 'santa' : 'boss' + ((n - 1) % 4), 116);
+    paintTo($('resultArt'), win ? 'santa' : 'boss' + Sim.bossOf(n), 116);
     $('resultTitle').textContent = win ? 'プレゼントを守った！' : 'おしい！';
     $('resultStars').textContent = win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ''; $('resultStars').hidden = !win;
     const pct = S.boss ? 'ボスの体力 残り' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまでの道のり ' + Math.floor(Math.min(1, S.next / S.plan.length) * 100) + '%';
@@ -176,7 +178,7 @@
   addEventListener('keyup', (e) => { keys[e.key] = false; });
 
   // ---------- 演出 ----------
-  const COLORS = { soot: '#8d80bd', bat: '#9fe4f7', snowman: '#fff', rocket: '#ff8a6b', nut: '#7fb0f5', box: '#c79bff' };
+  const COLORS = { soot: '#8d80bd', bat: '#9fe4f7', snowman: '#fff', rocket: '#ff8a6b', nut: '#7fb0f5', box: '#c79bff', top: '#ff8a6b', jelly: '#a8f0a0', drop: '#a8f0a0', ember: '#ffb04a', ufo: '#b9a5ff' };
   function burst(x, y, color, n, v) { if (parts.length > 170) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, s = v * (.4 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .35 + Math.random() * .3, r: 2 + Math.random() * 3, color }); } }
   function events() {
     for (const e of S.ev) {
@@ -233,7 +235,7 @@
     for (const g of S.gems) g.heart ? img('heart', g.x, g.y, 24 + Math.sin(now / 150) * 2) : img(g.v > 2 ? 'gem2' : 'gem', g.x, g.y, g.v > 2 ? 19 : 14);
     for (const e of S.foes) {
       if (e.warn) { ctx.fillStyle = e.warn === 2 ? 'rgba(255,70,90,.42)' : 'rgba(255,200,90,.22)'; ctx.fillRect(e.x - 13, e.y, 26, S.H + 60); }
-      if (e.type === 'boss') { const m = 132 + Math.sin(now / 260) * 3; img('boss' + e.kind, e.x, e.y, m, e.angry && !calm ? Math.sin(now / 60) * .03 : 0, e.hit > .05); } else img(e.type, e.x, e.y, e.r * 2.5, e.type === 'soot' ? Math.sin(e.t * 4) * .2 : e.type === 'box' ? Math.sin(e.t * 5) * .06 : 0, e.hit > 0);
+      if (e.type === 'boss') { const m = 132 + Math.sin(now / 260) * 3; img('boss' + e.kind, e.x, e.y, m, e.angry && !calm ? Math.sin(now / 60) * .03 : 0, e.hit > .05); } else img(e.type, e.x, e.y, e.r * 2.5, e.type === 'soot' ? Math.sin(e.t * 4) * .2 : e.type === 'box' ? Math.sin(e.t * 5) * .06 : e.type === 'top' ? Math.sin(e.t * 16) * .2 : e.type === 'ufo' ? (e.tx - e.x) * .004 : 0, e.hit > 0 || (e.warn2 && Math.sin(now / 45) > .3));
     }
     ctx.globalAlpha = .92;
     for (const s of S.shots) {
