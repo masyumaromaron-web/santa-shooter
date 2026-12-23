@@ -1,11 +1,21 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), W = Sim.W;
-  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false, boost: true }, seen: false, last: 0, gifts: null, up: {} };
+  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false, boost: true }, seen: false, last: 0, gifts: null, up: {}, pal: '', pals: {}, suit: 'red', sled: 'red', book: null, mix: {}, known: 0 };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(store, o, { set: Object.assign(store.set, o.set) }); } catch (e) { /* こわれていたら最初から */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 保存できなくても遊べる */ } };
   // 工場ができる前にクリアしていた分は、星1つにつき10こ
   if (typeof store.gifts !== 'number') store.gifts = Object.values(store.rec).reduce((a, r) => a + (r.stars || 0) * 10, 0);
+  // 図かんができる前にクリアしていた分は、会った敵として入れておく(数は0から)
+  if (!store.book) { store.book = {}; for (const key in store.rec) { const n = parseInt(key.replace('e', ''), 10); Sim.plan(n).forEach((g) => { store.book[g.type] = 0; }); store.book['boss' + Sim.bossOf(n)] = 0; } }
+  // 着がえ: 星は、ふつうと「やさしい」の良いほうを数える
+  const starSum = () => { let q = 0; for (let n = 1; n <= Sim.STAGES; n++) q += Math.max((store.rec[n] || {}).stars || 0, (store.rec['e' + n] || {}).stars || 0); return q; };
+  const has = (kind, id) => (kind === 'pal' ? store.pals[id] > 0 : (kind === 'suit' ? Art.SUITS : Art.SLEDS)[id].need <= starSum());
+  const owned = () => [...Object.keys(Art.SUITS).filter((i) => i !== 'red' && has('suit', i)).map((i) => ['santa:' + i + '/red', Art.SUITS[i].name]), ...Object.keys(Art.SLEDS).filter((i) => i !== 'red' && has('sled', i)).map((i) => ['santa:red/' + i, Art.SLEDS[i].name])];
+  /** 新しい着がえがあるか、まだいない仲間をむかえられる時は、しるしを出す。 */
+  const news = () => owned().length > store.known || Object.keys(Sim.PALS).some((i) => !store.pals[i] && Sim.PALS[i].cost[0] <= store.gifts);
+  if (store.pal && !(Sim.PALS[store.pal] && has('pal', store.pal))) store.pal = '';
+  Art.setLook(store.suit, store.sled);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const RANK = ['やさしい', 'ふつう', 'おに', '大おに'];
   const recKey = (n) => (store.set.easy ? 'e' : '') + n;
@@ -34,12 +44,13 @@
   const flakes = Array.from({ length: 34 }, () => ({ x: Math.random() * W, y: Math.random() * 800, r: 1 + Math.random() * 1.8, v: 30 + Math.random() * 50 }));
   const open = () => document.querySelector('dialog[open]');
   function show(name) {
-    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('shop').hidden = name !== 'shop'; $('hud').hidden = name !== 'play';
+    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('shop').hidden = name !== 'shop'; $('room').hidden = name !== 'room'; $('book').hidden = name !== 'book'; $('hud').hidden = name !== 'play';
     if (name !== 'play') { S = null; $('message').hidden = $('guide').hidden = true; Sound.bgm(false); }
-    if (name === 'home') home(); if (name === 'stages') stages(); if (name === 'shop') shop();
+    if (name === 'home') home(); if (name === 'stages') stages(); if (name === 'shop') shop(); if (name === 'room') room(); if (name === 'book') book();
   }
   const nextStage = () => { for (let i = 1; i <= Sim.STAGES; i++) if (!store.rec[recKey(i)]) return i; return Sim.STAGES; };
-  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); $('toShop').replaceChildren(icon('bomb', 24), 'サンタの工場', giftTag()); }
+  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); $('toShop').replaceChildren(icon('bomb', 24), 'サンタの工場', giftTag()); $('toRoom').replaceChildren(icon(store.pal ? 'p_' + store.pal : 'p_yukio', 26), '仲間と着がえ'); $('toRoom').className = news() ? 'can' : ''; $('toBook').replaceChildren(icon('soot', 26), '図かん'); }
+  function dress() { Art.setLook(store.suit, store.sled); paintTo($('heroSanta'), 'santa', 180); paintTo($('mapSanta'), 'santa', 64); paintTo($('shopSanta'), 'santa', 84); }
   // ---------- 工場 ----------
   const giftTag = () => { const e = document.createElement('em'); e.textContent = store.gifts; return e; };
   const price = (id) => Sim.SHOP[id].cost[store.up[id] || 0];
@@ -59,8 +70,62 @@
     }
     box.scrollTop = y;
   }
+  // ---------- 仲間と着がえ ----------
+  let roomFrom = 'home', roomTab = 'pal';
+  const tabs = (box, list, now, pick) => box.replaceChildren(...list.map(([id, name]) => { const b = document.createElement('button'); b.textContent = name; b.dataset.tab = id; b.setAttribute('aria-pressed', id === now); b.onclick = () => { Sound.wake(); Sound.se('pick'); pick(id); }; return b; }));
+  const iconOf = (name, size, shadow) => { const c = document.createElement('canvas'), s = Art.sprite(name, size, 2, shadow ? 'shadow' : ''); c.width = c.height = s.width; c.getContext('2d').drawImage(s, 0, 0); return c; };
+  const toRoom = () => { roomFrom = screen; show('room'); };
+  /** 仲間1ぴき分。左をおすと連れていく、右のボタンで仲間にする・レベルアップ。 */
+  function palRow(id) {
+    const d = document.createElement('div'), b = document.createElement('button'), t = document.createElement('span'), it = Sim.PALS[id], lv = store.pals[id] || 0; d.className = 'pal' + (store.pal === id ? ' on' : ''); b.dataset.id = id;
+    if (!id) t.innerHTML = '<b>連れていかない</b><small>サンタだけで行く</small>';
+    else t.innerHTML = '<b>' + it.name + (lv ? '<em>Lv' + lv + '</em>' : '') + '</b><small>' + it.text(it.v(lv || 1)) + (lv && lv < 10 ? '(次は' + it.v(lv + 1) + (it.text('#').includes('#秒') ? '秒' : '') + ')' : '') + '</small>' + (id && store.pal === id ? '<small class="count">いっしょに行くよ</small>' : '');
+    b.append(iconOf(id ? 'p_' + id : 'snow', 60), t); b.disabled = !!id && !lv; b.setAttribute('aria-pressed', store.pal === id); b.onclick = () => { store.pal = id; save(); Sound.wake(); Sound.se('pick'); room(); }; d.append(b);
+    if (id) {
+      const c = it.cost[lv], u = document.createElement('button'), s = document.createElement('small'); u.dataset.buy = id; u.className = lv >= 10 ? 'full' : 'primary'; u.disabled = lv >= 10 || c > store.gifts;
+      if (lv >= 10) u.textContent = '完成'; else { const e = document.createElement('span'); e.append(icon('bomb', 20), String(c)); s.textContent = lv ? 'レベルアップ' : '仲間にする'; u.append(e, s); }
+      u.setAttribute('aria-label', it.name + (lv >= 10 ? ' 完成' : ' プレゼント' + c + 'こで' + (lv ? 'レベルアップ' : '仲間にする')));
+      u.onclick = () => { if (it.cost[store.pals[id] || 0] > store.gifts) return; store.gifts -= c; store.pals[id] = lv + 1; if (!lv) store.pal = id; save(); Sound.wake(); Sound.se('level'); room(); }; d.append(u);
+    }
+    return d;
+  }
+  function room() {
+    store.known = owned().length; save();
+    paintTo($('roomSanta'), 'santa', 130); $('roomPal').hidden = !store.pal; if (store.pal) paintTo($('roomPal'), 'p_' + store.pal, 64); if (roomTab === 'pal') $('roomStars').replaceChildren(icon('bomb', 24), String(store.gifts)); else $('roomStars').textContent = '★ ' + starSum();
+    tabs($('roomTabs'), [['pal', '仲間'], ['suit', '服'], ['sled', 'そり']], roomTab, (t) => { roomTab = t; room(); $('roomList').scrollTop = 0; });
+    const box = $('roomList'), y = box.scrollTop, table = roomTab === 'pal' ? Sim.PALS : roomTab === 'suit' ? Art.SUITS : Art.SLEDS, list = Object.keys(table); if (roomTab === 'pal') list.unshift(''); box.innerHTML = ''; box.className = 'list' + (roomTab === 'pal' ? '' : ' two');
+    if (roomTab === 'pal') { list.forEach((id) => box.append(palRow(id))); box.scrollTop = y; return; }
+    for (const id of list) {
+      const it = table[id], open = has(roomTab, id), b = document.createElement('button'), t = document.createElement('span'); b.dataset.id = id;
+      const art = roomTab === 'suit' ? 'santa:' + id + '/' + store.sled : 'santa:' + store.suit + '/' + id;
+      t.innerHTML = '<b>' + it.name + '</b><small>' + (open ? '' : '★ ' + it.need + 'こで' + (roomTab === 'suit' ? '着られる' : '乗れる')) + '</small>';
+      b.disabled = !open; b.setAttribute('aria-pressed', store[roomTab] === id); b.append(iconOf(art, 60), t);
+      b.onclick = () => { store[roomTab] = id; save(); dress(); Sound.wake(); Sound.se('pick'); room(); }; box.append(b);
+    }
+    box.scrollTop = y;
+  }
+  // ---------- 図かん ----------
+  const FOE_INFO = {
+    soot: ['すすぼうず', '横に並んで下りてくる。すき間を通ろう'], bat: ['氷こうもり', '左右にゆれながら飛ぶ'], snowman: ['おこった雪だるま', '止まって、サンタをねらってうつ'], rocket: ['いたずらロケット', '光った所に、まっすぐ落ちてくる'], nut: ['くるみわり兵', '横に歩きながら、下にうつ'], box: ['びっくりプレゼント', 'かたい。たおすとハートが出ることも'],
+    top: ['くるくるごま', 'かべではね返りながら下りてくる'], jelly: ['ぷるぷるゼリー', 'たおすと、2つに分かれる'], ember: ['はじける火の玉', '真ん中まで来ると、はじけてたまを出す'], ufo: ['小さな宇宙船', 'すばやく横に動いて、2発うつ'],
+  };
+  let bookTab = 'foe';
+  function book() {
+    tabs($('bookTabs'), [['foe', '敵'], ['boss', 'ボス'], ['mix', '合体わざ']], bookTab, (t) => { bookTab = t; book(); $('bookList').scrollTop = 0; });
+    const rows = bookTab === 'foe' ? Object.keys(FOE_INFO).map((id) => { const n = store.book[id], [name, note] = FOE_INFO[id]; return { art: id, ok: n !== undefined, name, note, n }; })
+      : bookTab === 'boss' ? Sim.BOSSES.map((b, i) => { const n = store.book['boss' + i]; return { art: 'boss' + i, ok: n !== undefined, name: b.name, note: 'ステージ' + Array.from({ length: Sim.STAGES }, (_, q) => q + 1).filter((q) => Sim.bossOf(q) === i).join('・') + 'に出る', n }; })
+        : Object.keys(Sim.FUSED).map((id) => { const f = Sim.FUSED[id]; return { art: id, ok: !!store.mix[id], name: f.name, note: f.note, from: f.from }; });
+    $('bookCount').textContent = rows.filter((r) => r.ok).length + ' / ' + rows.length;
+    $('bookList').replaceChildren(...rows.map((r) => {
+      const d = document.createElement('div'), t = document.createElement('span'); d.className = 'entry' + (r.ok ? '' : ' yet');
+      t.innerHTML = '<b>' + (r.ok ? r.name : '？？？') + '</b><small>' + (r.ok ? r.note : r.from ? 'まだ合体していない' : 'まだ会っていない') + '</small>' + (r.n ? '<small class="count">たおした数 ' + r.n + '</small>' : '');
+      if (r.from) { const p = document.createElement('small'); p.className = 'recipe'; r.from.forEach((q, i) => { const e = document.createElement('span'); if (i) e.append('＋'); e.append(iconOf(q, 22), Sim.WEAPONS[q].name); p.append(e); }); t.append(p); }
+      d.append(iconOf(r.art, 64, !r.ok), t); return d;
+    }));
+    if (bookTab === 'mix') { const h = document.createElement('small'); h.className = 'hint'; h.textContent = '戦いの中で、2つのスキルを両方Lv' + Sim.MIX_LV + 'にすると合体できる'; $('bookList').prepend(h); }
+  }
   /** 遊んだ分のプレゼントを受け取る。途中でやめても、倒した分はもらえる。 */
-  function bank() { if (!S || S.banked) return 0; S.banked = true; const n = Sim.reward(S); store.gifts += n; save(); return n; }
+  function bank() { if (!S || S.banked) return 0; S.banked = true; const n = Sim.reward(S); store.gifts += n; for (const t in S.tally) if (FOE_INFO[t] || t.startsWith('boss')) store.book[t] = (store.book[t] || 0) + S.tally[t]; S.mixed.forEach((id) => { store.mix[id] = (store.mix[id] || 0) + 1; }); save(); return n; }
   // ---------- ステージの地図 ----------
   const NAMES = ['雪の広場', 'パン屋の通り', '大きな時計台', 'ねむる駅', '町の門', '森の入口', 'リスの小道', 'まよいの森', '古い山小屋', '大もみの木', '氷の川', 'つららの道', '青いどうくつ', 'ふぶきの谷', '光る氷山', '黒い雲', 'かみなり橋', '赤い月', '城の門', '氷の王の城',
     'つみ木の門', '線路の橋', 'こまの広場', '人形の家', 'ねじまき工場', 'クッキーの海岸', 'わたあめの野原', 'ゼリーの池', 'チョコの川', 'ケーキの城',
@@ -93,7 +158,7 @@
       b.setAttribute('aria-label', 'ステージ ' + i + ' ' + NAMES[i - 1] + (rec ? ' 星 ' + rec.stars : '')); b.onclick = () => { Sound.wake(); Sound.se('pick'); choose(i, true); }; at(b, p.x, p.y);
       if (big) { const g = document.createElement('div'); g.className = 'guard'; const kind = Sim.bossOf(i); g.append(boss(kind, 92)); at(g, p.x > W / 2 ? p.x - 92 : p.x + 92, p.y - 6); }
     }
-    $('mapShop').replaceChildren(icon('bomb', 28)); $('mapShop').className = 'round' + (canBuy() ? ' can' : ''); $('total').textContent = '★ ' + total + ' / ' + Sim.STAGES * 3; $('easyTag').hidden = !store.set.easy;
+    $('mapShop').replaceChildren(icon('bomb', 28)); $('mapShop').className = 'round' + (canBuy() ? ' can' : ''); $('mapPal').replaceChildren(icon(store.pal ? 'p_' + store.pal : 'santa', 34)); $('mapPal').className = 'round' + (news() ? ' can' : ''); $('total').textContent = '★ ' + total + ' / ' + Sim.STAGES * 3; $('easyTag').hidden = !store.set.easy;
     const from = store.last || now, m = $('mapSanta'); if (!m.width || m.width === 300) paintTo(m, 'santa', 64);
     m.style.transition = 'none'; place(from); void m.offsetWidth; m.style.transition = '';
     choose(store.last && !recOf(store.last) ? store.last : now, false);
@@ -111,7 +176,7 @@
   function start(n) {
     Sound.wake(); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     bank(); show('play'); resize();
-    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {} }); parts = []; rings = []; ending = 0; left = 0; finger = null; shown = {};
+    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {}, pal: store.pal, palLv: store.pals[store.pal] }); parts = []; rings = []; ending = 0; left = 0; finger = null; shown = {};
     $('guide').hidden = store.seen; store.last = n; setTimeout(() => { $('guide').hidden = true; }, 9000); say('ステージ ' + n, 1500); Sound.bgm(true); save();
   }
   let sayT;
@@ -122,9 +187,13 @@
     finger = null;
     $('pickTitle').textContent = S.t < .1 ? '最初のスキルを選ぼう' : 'レベルアップ！'; $('cards').innerHTML = '';
     for (const id of S.choices) {
-      const isW = !!Sim.WEAPONS[id], lv = (isW ? S.w[id] : S.pas[id]) || 0, info = Sim.WEAPONS[id] || Sim.PASSIVES[id] || { name: 'おやつ' }, b = document.createElement('button'), t = document.createElement('span');
-      t.innerHTML = '<b>' + info.name + '<em>' + (id === 'snack' ? '' : lv ? 'Lv' + lv + '→' + (lv + 1) : 'NEW') + '</em></b><small>' + Sim.describe(id, lv) + '</small>';
-      if (lv) b.className = 'have'; b.dataset.id = id; b.append(icon(id, 52), t);
+      const isW = !!(Sim.WEAPONS[id] || Sim.FUSED[id]), lv = (isW ? S.w[id] : S.pas[id]) || 0, info = Sim.WEAPONS[id] || Sim.FUSED[id] || Sim.PASSIVES[id] || { name: 'おやつ' }, b = document.createElement('button'), t = document.createElement('span');
+      t.innerHTML = '<b>' + info.name + '<em>' + (id === 'snack' ? '' : lv ? 'Lv' + lv + '→' + (lv + 1) : Sim.FUSED[id] ? '合体！' : 'NEW') + '</em></b><small>' + Sim.describe(id, lv) + '</small>';
+      if (lv) b.className = 'have'; if (Sim.FUSED[id] && !lv) { b.className = 'mix'; t.lastChild.textContent = Sim.FUSED[id].from.map((q) => Sim.WEAPONS[q].name).join('と') + 'が合体。' + Sim.FUSED[id].note; }
+      // 持っているスキルと合体できるものは、しるしを出す
+      const pair = Sim.WEAPONS[id] && Object.keys(Sim.FUSED).find((f) => Sim.FUSED[f].from.includes(id) && Sim.FUSED[f].from.some((q) => q !== id && S.w[q]));
+      if (pair) { const h = document.createElement('small'), q = Sim.FUSED[pair].from.find((o) => o !== id); h.className = 'recipe'; h.append(iconOf(q, 20), 'と両方Lv' + Sim.MIX_LV + 'で合体'); t.append(h); }
+      b.dataset.id = id; b.append(icon(id, 52), t);
       b.onclick = () => { if (performance.now() - lvAt < 350) return; if (Sim.choose(S, id)) { Sound.se('pick'); $('pick').close(); prev = 0; } };
       $('cards').append(b);
     }
@@ -144,13 +213,15 @@
   $('retry').onclick = () => start(S.stage); $('quit').onclick = () => { $('paused').close(); bank(); show('stages'); };
 
   function finish() {
-    const win = S.state === 'win', n = S.stage, stars = S.hits === 0 ? 3 : S.hits <= 2 ? 2 : 1;
+    const before = owned().map((o) => o[0]), win = S.state === 'win', n = S.stage, stars = S.hits === 0 ? 3 : S.hits <= 2 ? 2 : 1;
     paintTo($('resultArt'), win ? 'santa' : 'boss' + Sim.bossOf(n), 116);
     $('resultTitle').textContent = win ? 'プレゼントを守った！' : 'おしい！';
     $('resultStars').textContent = win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ''; $('resultStars').hidden = !win;
     const pct = S.boss ? 'ボスの体力 残り' + Math.ceil(S.boss.hp / S.boss.max * 100) + '%' : 'ボスまでの道のり ' + Math.floor(Math.min(1, S.next / S.plan.length) * 100) + '%';
     $('resultText').textContent = 'たおした敵 ' + S.kills + (win ? '　ダメージ ' + S.hits + '回' : '　' + pct);
     if (win) { const old = store.rec[recKey(n)] || {}; store.rec[recKey(n)] = { stars: Math.max(stars, old.stars || 0), kills: Math.max(S.kills, old.kills || 0) }; save(); }
+    const fresh = owned().filter((o) => !before.includes(o[0]));
+    $('resultNew').hidden = !fresh.length; $('resultNew').replaceChildren(...fresh.map((o) => { const d = document.createElement('span'); d.append(iconOf(o[0], 44), o[1] + 'をもらった！'); return d; }));
     const gift = bank(); $('resultGift').replaceChildren(icon('bomb', 24), 'プレゼント +' + gift + '(全部で ' + store.gifts + ')'); $('resultShop').hidden = !canBuy();
     const more = win && n < Sim.STAGES; $('next').textContent = more ? '次のステージへ' : win ? 'もう一度遊ぶ' : 'もう一度'; $('next').onclick = () => start(more ? n + 1 : n);
     $('result').showModal();
@@ -184,10 +255,12 @@
     for (const e of S.ev) {
       if (e.k === 'pop') { burst(e.x, e.y, COLORS[e.type], e.type === 'box' ? 16 : 6, 130); rings.push({ x: e.x, y: e.y, r: e.r * 1.8, t: 0, c: '#fff' }); Sound.se('pop'); }
       else if (e.k === 'blast') { rings.push({ x: e.x, y: e.y, r: e.r, t: 0, c: '#ffd45e', fill: true }); Sound.se('blast'); }
-      else if (e.k === 'fire') { if (e.id === 'star' || e.id === 'bell' || e.id === 'beam') Sound.se(e.id); }
+      else if (e.k === 'fire') { if (e.id === 'star' || e.id === 'bell' || e.id === 'beam') Sound.se(e.id); else if (Sim.FUSED[e.id]) Sound.se(e.id === 'aurora' || e.id === 'ring' ? 'bell' : 'star'); }
       else if (e.k === 'erase') burst(e.x, e.y, '#ffe27a', 2, 60);
       else if (e.k === 'ouch') { shake = .35; burst(e.x, e.y, '#ff5468', 18, 190); Sound.se('ouch'); }
       else if (e.k === 'shield') { rings.push({ x: e.x, y: e.y, r: 90, t: 0, c: '#7dffcf' }); Sound.se('shield'); }
+      else if (e.k === 'mix') { say('合体！ ' + Sim.FUSED[e.id].name, 1700); rings.push({ x: S.p.x, y: S.p.y, r: 220, t: 0, c: '#ffe27a', fill: true }); burst(S.p.x, S.p.y, '#ffe27a', 24, 220); Sound.se('win'); }
+      else if (e.k === 'freeze') { rings.push({ x: e.x, y: e.y, r: 210, t: 0, c: '#9fe4f7' }); Sound.se('shield'); }
       else if (e.k === 'calm') say('ボスが近づいてくる…', 2600);
       else if (e.k === 'angel') { shake = .3; say('復活！', 1500); rings.push({ x: e.x, y: e.y, r: 260, t: 0, c: '#ffe27a', fill: true }); burst(e.x, e.y, '#ffe27a', 24, 220); Sound.se('level'); }
       else if (e.k === 'boss') { say(S.boss.name + '！', 1900); Sound.se('boss'); Sound.bgm(true, true); }
@@ -236,16 +309,20 @@
     for (const e of S.foes) {
       if (e.warn) { ctx.fillStyle = e.warn === 2 ? 'rgba(255,70,90,.42)' : 'rgba(255,200,90,.22)'; ctx.fillRect(e.x - 13, e.y, 26, S.H + 60); }
       if (e.type === 'boss') { const m = 132 + Math.sin(now / 260) * 3; img('boss' + e.kind, e.x, e.y, m, e.angry && !calm ? Math.sin(now / 60) * .03 : 0, e.hit > .05); } else img(e.type, e.x, e.y, e.r * 2.5, e.type === 'soot' ? Math.sin(e.t * 4) * .2 : e.type === 'box' ? Math.sin(e.t * 5) * .06 : e.type === 'top' ? Math.sin(e.t * 16) * .2 : e.type === 'ufo' ? (e.tx - e.x) * .004 : 0, e.hit > 0 || (e.warn2 && Math.sin(now / 45) > .3));
+      if (e.stop > 0) { ctx.fillStyle = 'rgba(160,225,255,.45)'; ctx.strokeStyle = '#d9f5ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.25, 0, 7); ctx.fill(); ctx.stroke(); }
     }
     ctx.globalAlpha = .92;
     for (const s of S.shots) {
       if (s.wave) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(s.x, s.y + s.r * .9, s.r * 1.2, -Math.PI / 2 - .85, -Math.PI / 2 + .85); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); } else if (s.id === 'star') img('star', s.x, s.y, 15);
+      else if (s.id === 'meteor') { ctx.strokeStyle = 'rgba(122,211,255,.6)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * .045, s.y - s.vy * .045); ctx.stroke(); img('star', s.x, s.y, 20); }
+      else if (s.id === 'spark') img('star', s.x, s.y, 13, s.t * 9); else if (s.id === 'hanabi') img('hanabi', s.x, s.y, 27, s.t * 9); else if (s.id === 'yuki') img('yuki', s.x, s.y, 36, Math.atan2(s.vy, s.vx) + Math.PI / 2); else if (s.id === 'ring') img('candy', s.x, s.y, s.r * 2.1, s.t * 12); else if (s.id === 'pal') img(s.art, s.x, s.y, s.art === 'fire' ? 28 : 15, s.art === 'fire' ? Math.atan2(s.vy, s.vx) + Math.PI / 2 : 0);
       else if (s.id === 'candy') img('candy', s.x, s.y, s.r * 2.2, s.t * 14); else if (s.id === 'snow') img('snow', s.x, s.y, 17); else if (s.bomb) img('bomb', s.x, s.y, 27, s.t * 9); else img('deer', s.x, s.y, s.r * 2.3);
     }
     ctx.globalAlpha = 1;
     rings = rings.filter((r) => r.t < 1); for (const r of rings) { r.t += .06; const q = r.r * (.4 + r.t * .6); ctx.globalAlpha = Math.max(0, 1 - r.t) * .8; ctx.beginPath(); ctx.arc(r.x, r.y, q, 0, 7); if (r.fill) { ctx.fillStyle = 'rgba(255,212,94,.45)'; ctx.fill(); } ctx.strokeStyle = r.c; ctx.lineWidth = 3; ctx.stroke(); }
     parts = parts.filter((q) => q.t < q.life); for (const q of parts) { q.t += 1 / 60; q.x += q.vx / 60; q.y += q.vy / 60; ctx.globalAlpha = 1 - q.t / q.life; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
+    if (S.pal && S.state !== 'lose') { const a = S.pal, q = S.t - (a.act === undefined ? -9 : a.act); img('p_' + a.id, a.x, a.y - 8 + (calm ? 0 : Math.sin(now / 260) * 3) - (q < .3 ? Math.sin(q / .3 * Math.PI) * 9 : 0), 34); }
     if (S.state !== 'lose') {
       const fl = 13 + Math.sin(now / 40) * 4;
       for (const o of [-11, 11]) { ctx.fillStyle = '#ff9b3d'; ctx.beginPath(); ctx.ellipse(p.x + o, p.y + 11, 5, fl, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.ellipse(p.x + o, p.y + 8, 2.5, fl * .55, 0, 0, 7); ctx.fill(); }
@@ -269,11 +346,12 @@
       if (S.state === 'choose') pickSkill();
       else if (S.state === 'win' || S.state === 'lose') { ending += dt; if (ending > 1.7) { ending = -1e9; finish(); } }
     }
-    if (screen !== 'stages' && screen !== 'shop') draw(open() ? 0 : dt, now);
+    if (screen === 'home' || screen === 'play') draw(open() ? 0 : dt, now);
   }
 
   // ---------- ボタンと設定 ----------
   $('toShop').onclick = $('mapShop').onclick = () => { Sound.wake(); toShop(); }; $('shopBack').onclick = () => show(shopFrom);
+  $('toRoom').onclick = $('mapPal').onclick = () => { Sound.wake(); toRoom(); }; $('roomBack').onclick = () => show(roomFrom); $('toBook').onclick = () => { Sound.wake(); show('book'); }; $('bookBack').onclick = () => show('home');
   $('toStages').onclick = () => show('stages'); $('back').onclick = () => show('home');
   document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { Sound.wake(); $(b.dataset.open).showModal(); }; });
   document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });

@@ -13,10 +13,37 @@
     star: { name: '星のつぶて', note: 'まっすぐ飛ぶ', cd: [.2, .2, .2, .19, .17], n: [1, 2, 3, 4, 5], d: [10, 9, 9, 10, 12], r: [7, 7, 7, 7, 7] },
     candy: { name: 'キャンディブーメラン', note: '敵を通りぬけて、帰ってくる', cd: [1.2, 1.1, 1.1, 1, .9], n: [1, 2, 2, 3, 4], d: [28, 28, 40, 42, 50], r: [15, 17, 17, 19, 22] },
     snow: { name: '追いかけ雪玉', note: '敵を追いかける', cd: [.9, .9, .85, .8, .7], n: [1, 2, 2, 3, 4], d: [16, 14, 20, 20, 24], r: [30, 30, 36, 36, 44] },
-    bell: { name: 'ベルの波', note: '広い波。敵のたまも消す', cd: [2, 1.9, 1.8, 1.6, 1.4], n: [1, 1, 1, 1, 1], d: [26, 38, 52, 68, 90], r: [46, 56, 66, 78, 95] },
+    bell: { name: 'ベルの波', note: '広い波。敵のたまも消す', cd: [3.8, 3.7, 3.6, 3.4, 3.2], n: [1, 1, 1, 1, 1], d: [22, 30, 40, 52, 66], r: [46, 56, 66, 78, 95] },
     bomb: { name: 'プレゼントばくだん', note: '群れの真ん中でばくはつ', cd: [1.8, 1.8, 1.7, 1.7, 1.5], n: [1, 1, 2, 2, 3], d: [34, 50, 44, 62, 66], r: [54, 60, 62, 70, 80] },
     beam: { name: 'オーロラビーム', note: 'たて一直線に焼きつくす', cd: [2.6, 2.5, 2.4, 2.3, 2.2], n: [1, 1, 1, 1, 2], d: [9, 13, 17, 21, 18], r: [13, 14, 16, 18, 18] },
     deer: { name: 'トナカイダッシュ', note: '敵に向かって走りぬける', cd: [1.6, 1.6, 1.5, 1.5, 1.3], n: [1, 2, 2, 3, 4], d: [26, 24, 34, 36, 42], r: [18, 18, 20, 20, 24] },
+  };
+  // ---------- 合体わざ(配列は Lv1〜3) ----------
+  // from の2つを両方 MIX_LV まで育てると選べる。もとの2つは消えて、武器のわくが1つ空く
+  const MIX_LV = 3, FUSED = {
+    meteor: { name: '追いかけ流れ星', from: ['star', 'snow'], note: '流れ星が敵を追いかける', cd: [.24, .22, .2], n: [5, 5, 6], d: [12, 14, 15], r: [28, 32, 36] },
+    hanabi: { name: '星の花火', from: ['star', 'bomb'], note: 'ばくはつして、星が飛びちる', cd: [.8, .75, .7], n: [2, 2, 3], d: [56, 70, 70], r: [62, 68, 74] },
+    parade: { name: 'トナカイ大行進', from: ['candy', 'deer'], note: '走りぬけて、またもどってくる', cd: [1.2, 1.15, 1.1], n: [4, 4, 5], d: [60, 76, 80], r: [20, 21, 22] },
+    aurora: { name: 'オーロラベル', from: ['bell', 'beam'], note: '光の柱と、たまを消す大きな波', cd: [3.2, 3.1, 3], n: [2, 2, 2], d: [23, 27, 31], r: [15, 16, 17] },
+    yuki: { name: '雪だるまロケット', from: ['snow', 'bomb'], note: '敵を追いかけて、大ばくはつ', cd: [1.1, 1.05, 1], n: [2, 2, 3], d: [78, 94, 88], r: [66, 72, 78] },
+    ring: { name: 'ぐるぐるキャンディ', from: ['candy', 'bell'], note: 'まわりながら広がる。たまも少し消す', cd: [2.1, 2, 1.9], n: [6, 7, 8], d: [70, 78, 84], r: [19, 21, 23] },
+  };
+  const spec = (id) => WEAPONS[id] || FUSED[id], maxLv = (id) => (FUSED[id] ? 3 : 5);
+  const ready = (S) => Object.keys(FUSED).filter((k) => FUSED[k].from.every((q) => (S.w[q] || 0) >= MIX_LV));
+  // もう合体に使ったスキルは、同じ回では出さない
+  const used = (S) => Object.keys(S.w).flatMap((k) => (FUSED[k] ? FUSED[k].from : []));
+
+  // ---------- 仲間(1ぴきだけ連れていける) ----------
+  // cost: 1つ目が仲間にする時、2つ目からがレベルアップに必要なプレゼント。Lv10まで、1回の伸びは小さい
+  // v: 今のレベルの数字(Lv1の値 + 1レベルの伸び)
+  const pal = (name, cost, base, add, text) => ({ name, cost: [cost, ...Array.from({ length: 9 }, (_, i) => 30 + i * 10)], v: (lv) => +(base + add * (lv - 1)).toFixed(2), text });
+  const PALS = {
+    fawn: pal('子トナカイ', 100, 1.2, -.05, (v) => v + '秒に1つ、遠くの結晶を集める'),
+    yukio: pal('小さな雪だるま', 150, 14, 1, (v) => '強さ' + v + 'の雪玉を投げる'),
+    pen: pal('ペンギン', 250, 10, -.3, (v) => '近くのたまを' + v + '秒に1つ消す'),
+    fairy: pal('星のようせい', 400, 60, -1.5, (v) => v + '秒ごとにハートを1つ回復'),
+    ginger: pal('クッキーぼうや', 500, 1.5, .1, (v) => '10秒ごとに近くの敵を' + v + '秒止める'),
+    dragon: pal('子どものりゅう', 700, 34, 2.5, (v) => '強さ' + v + 'の、つらぬく火をはく'),
   };
   const PASSIVES = {
     cookie: { name: 'クッキー', note: '全部のこうげきが20%強くなる' },
@@ -29,7 +56,7 @@
   /** 何がどれだけ変わるかを、数字で書く。 */
   function describe(id, lv) {
     if (PASSIVES[id]) return PASSIVES[id].note + (id === 'scarf' ? '(' + PASSIVES.scarf.cd[lv] + '秒で復活)' : '');
-    const w = WEAPONS[id];
+    const w = spec(id);
     if (!w) return 'ハートを2つ回復';
     if (!lv) return w.note;
     const out = [];
@@ -104,6 +131,7 @@
       p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: hearts, max: hearts, inv: 1, shield: 0, shieldCd: 0 },
       foes: [], shots: [], bullets: [], gems: [], beams: [], lasers: [], ev: [],
       w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3 + (up.dice || 0), choices: null, boss: null, hits: 0, kills: 0, free: (stage >= 8 ? 2 : 1) + (up.bag || 0), id: 1,
+      tally: {}, mixed: [], pal: PALS[opt.pal] ? { id: opt.pal, v: PALS[opt.pal].v(clamp(opt.palLv || 1, 1, 10)), x: W / 2 - 34, y: H - 92, cd: 3 } : null,
       power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
       oni: stage >= 8 ? Math.min(1, (stage - 7) / 13) : 0, // おにの強さ 0〜1
       bulletV: (100 + d * 4) * (easy ? .68 : 1), hpK: (1 + (d - 1) * .075 + Math.max(0, d - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
@@ -112,9 +140,9 @@
 
   // ---------- スキルを選ぶ ----------
   function roll(S) {
-    const own = Object.keys(S.w), up = own.filter((k) => S.w[k] < 5), pool = [];
+    const own = Object.keys(S.w), up = own.filter((k) => S.w[k] < maxLv(k)), gone = used(S), mix = ready(S), pool = [];
     up.forEach((k) => pool.push([k, 3]));
-    if (own.length < 4) Object.keys(WEAPONS).forEach((k) => { if (!S.w[k]) pool.push([k, own.length < 2 ? 3 : 1.5]); });
+    if (own.length < 4) Object.keys(WEAPONS).forEach((k) => { if (!S.w[k] && !gone.includes(k)) pool.push([k, own.length < 2 ? 3 : 1.5]); });
     Object.keys(PASSIVES).forEach((k) => { if ((S.pas[k] || 0) < 3) pool.push([k, 1.2]); });
     const out = [];
     const take = (list) => {
@@ -125,6 +153,8 @@
     // 運だけで決まらないよう、持っている武器の強化を必ず1つは出す
     const mine = pool.filter((x) => up.includes(x[0]));
     if (mine.length) take(mine);
+    // 合体できる時は、必ず出す
+    if (mix.length) out.push(mix[Math.floor(S.rand() * mix.length)]);
     while (out.length < 4 && pool.length) take(pool);
     if (!out.length) out.push('snack');
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(S.rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
@@ -134,6 +164,10 @@
     if (S.state !== 'choose' || !S.choices.includes(id)) return false;
     const p = S.p;
     if (WEAPONS[id]) { S.w[id] = (S.w[id] || 0) + 1; S.cd[id] = Math.min(S.cd[id] || 0, .2); }
+    else if (FUSED[id]) {
+      if (S.w[id]) S.w[id]++; else { FUSED[id].from.forEach((q) => { delete S.w[q]; delete S.cd[q]; }); S.w[id] = 1; S.mixed.push(id); S.ev.push({ k: 'mix', id }); if (id === 'aurora') S.beamT = 0; }
+      S.cd[id] = Math.min(S.cd[id] || 0, .2);
+    }
     else if (PASSIVES[id]) S.pas[id] = (S.pas[id] || 0) + 1;
     if (id === 'milk') { p.max++; p.hp = Math.min(p.max, p.hp + 2); }
     if (id === 'snack') p.hp = Math.min(p.max, p.hp + 2);
@@ -193,6 +227,7 @@
   const canShoot = (S, e) => e.y > 0 && e.y < S.H * .55 && Math.hypot(S.p.x - e.x, S.p.y - e.y) > 130;
 
   function moveFoe(S, e) {
+    if (e.stop > 0) { e.stop -= DT; e.hit = Math.max(0, e.hit - DT); return; }
     e.t += DT; e.hit = Math.max(0, e.hit - DT); e.cd -= DT;
     const v = S.bulletV, slow = (S.easy ? 1.6 : 1) * (1 - S.oni * .4);
     if (e.type === 'soot') e.y += e.v * DT;
@@ -308,6 +343,7 @@
     if (S.dealt) S.dealt[S.src] = (S.dealt[S.src] || 0) + d;
     if (e.hp > 0) return;
     e.gone = true;
+    S.tally[e.type === 'boss' ? 'boss' + e.kind : e.type] = (S.tally[e.type === 'boss' ? 'boss' + e.kind : e.type] || 0) + 1;
     if (e.type === 'boss') { S.state = 'win'; S.bullets = []; S.lasers = []; S.ev.push({ k: 'win', x: e.x, y: e.y }); return; }
     // おにでは、撃つ敵を倒すと最後に1発うち返す
     if (S.oni && (e.type === 'nut' || e.type === 'snowman' || (e.type === 'soot' && S.rand() < S.oni * .3)) && canShoot(S, e)) shoot(S, e.x, e.y, aim(S, e), S.bulletV * .85, 5);
@@ -327,23 +363,27 @@
     for (const e of S.foes) if (!e.gone && Math.hypot(e.x - x, e.y - y) < r + e.r) hurt(S, e, d);
   }
   function fire(S, id) {
-    const w = WEAPONS[id], l = S.w[id] - 1, p = S.p, n = w.n[l], d = w.d[l] * (1 + .2 * (S.pas.cookie || 0)), r = w.r[l], add = (o) => S.shots.push(Object.assign({ id, d, r, t: 0, x: p.x, y: p.y - 24 }, o));
+    const w = spec(id), l = S.w[id] - 1, p = S.p, n = w.n[l], d = w.d[l] * (1 + .2 * (S.pas.cookie || 0)), r = w.r[l], add = (o) => S.shots.push(Object.assign({ id, d, r, t: 0, x: p.x, y: p.y - 24 }, o));
     if (id === 'star') for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; add({ x: p.x + k * 11, vx: k * (l > 3 ? 14 : 5), vy: -640 }); }
-    else if (id === 'candy') for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; add({ vx: k * 95, vy: -560, pierce: true, seen: {} }); }
-    else if (id === 'snow') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 160, vy: -200, r: 8, splash: r });
+    else if (id === 'candy') for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; add({ vx: k * 95, vy: -560, pierce: true, back: true, seen: {} }); }
+    else if (id === 'snow') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 160, vy: -200, r: 8, splash: r, home: 420 });
+    else if (id === 'meteor') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 130, vy: -430, r: 8, splash: r, home: 600 });
+    else if (id === 'yuki') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 230, vy: -160, r: 14, splash: r, home: 380 });
+    else if (id === 'parade') for (let i = 0; i < n; i++) add({ vx: (i - (n - 1) / 2) * 92, vy: -760, pierce: true, back: true, seen: {} });
+    else if (id === 'ring') for (let i = 0; i < n; i++) add({ vx: 0, vy: 0, pierce: true, seen: {}, orbit: i * Math.PI * 2 / n, wipe: i % 2 === 0 });
     else if (id === 'bell') { add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true }); }
-    else if (id === 'bomb') {
+    else if (id === 'bomb' || id === 'hanabi') {
       const used = [];
       for (let i = 0; i < n; i++) {
         // まわりに敵がいちばん多い所をねらう
         let best = null, score = 0;
         for (const e of S.foes) if (!e.gone && e.y > 10 && !used.includes(e.id)) { let c = e.type === 'boss' ? 4 : 1; for (const o of S.foes) if (Math.hypot(o.x - e.x, o.y - e.y) < r) c++; if (c > score) { score = c; best = e; } }
         if (!best && i) best = near(S, p.x, p.y);
-        if (!best) { if (!i) S.cd.bomb = .3; break; }
+        if (!best) { if (!i) S.cd[id] = .3; break; }
         if (best.type !== 'boss') used.push(best.id);
-        add({ bomb: true, x0: p.x, y0: p.y, x1: best.x + (i ? (S.rand() - .5) * 30 : 0), y1: best.y + (best.v && best.type !== 'nut' ? best.v * .5 : 0), life: .5 + i * .1, r: 11, splash: r });
+        add({ bomb: true, x0: p.x, y0: p.y, x1: best.x + (i ? (S.rand() - .5) * 30 : 0), y1: best.y + (best.v && best.type !== 'nut' ? best.v * .5 : 0), life: .5 + i * .1, r: 11, splash: r, burst: id === 'hanabi' ? 6 + l : 0 });
       }
-    } else if (id === 'beam') { S.beamT = .75; S.beamCd = 0; }
+    } else if (id === 'beam' || id === 'aurora') { S.beamT = .75; S.beamCd = 0; S.beamOf = { id, n, r, d }; if (id === 'aurora') add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true, r: 80, d: d * 2.5 }); }
     else if (id === 'deer') {
       const skip = [];
       for (let i = 0; i < n; i++) { const e = near(S, p.x, p.y, skip) || near(S, p.x, p.y); if (e && e.type !== 'boss') skip.push(e.id); const x = p.x + (i - (n - 1) / 2) * 46, y = S.H + 20, a = e ? Math.atan2(e.y - y, e.x - x) : -Math.PI / 2; add({ x, y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, pierce: true, seen: {} }); }
@@ -354,12 +394,12 @@
     const rate = 1 - .1 * (S.pas.cocoa || 0), p = S.p;
     for (const id in S.w) {
       S.cd[id] = (S.cd[id] || 0) - DT;
-      if (S.cd[id] <= 0) { S.cd[id] = WEAPONS[id].cd[S.w[id] - 1] * rate; S.src = id; fire(S, id); }
+      if (S.cd[id] <= 0) { S.cd[id] = spec(id).cd[S.w[id] - 1] * rate; S.src = id; fire(S, id); }
     }
     S.beams = [];
     if (S.beamT > 0) {
-      S.beamT -= DT; S.beamCd -= DT; S.src = 'beam';
-      const l = S.w.beam - 1, n = WEAPONS.beam.n[l], r = WEAPONS.beam.r[l], d = WEAPONS.beam.d[l] * (1 + .2 * (S.pas.cookie || 0));
+      S.beamT -= DT; S.beamCd -= DT; S.src = S.beamOf.id;
+      const { n, r, d } = S.beamOf;
       for (let i = 0; i < n; i++) S.beams.push({ x: p.x + (i - (n - 1) / 2) * 62, y: p.y - 26, r });
       if (S.beamCd <= 0) { S.beamCd = .1; for (const b of S.beams) {
         // 手前の敵から順に当たり、奥の敵ほど弱くなる(列を丸ごと焼けると強すぎる)
@@ -369,22 +409,40 @@
     }
     for (const s of S.shots) {
       s.t += DT; S.src = s.id;
-      if (s.bomb) { const u = s.t / s.life; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - Math.sin(u * Math.PI) * 46; if (u >= 1) { s.gone = true; blast(S, s.x1, s.y1, s.splash, s.d); } continue; }
-      if (s.id === 'snow') {
+      if (s.bomb) { const u = s.t / s.life; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - Math.sin(u * Math.PI) * 46; if (u >= 1) { s.gone = true; blast(S, s.x1, s.y1, s.splash, s.d); const seen = {}; for (let i = 0; i < s.burst; i++) { const a = i * Math.PI * 2 / s.burst + s.x1; S.shots.push({ id: 'spark', d: s.d * .35, r: 7, t: 0, x: s.x1, y: s.y1, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, die: .5, pierce: true, seen }); } } continue; }
+      if (s.die && s.t > s.die) { s.gone = true; continue; }
+      if (s.orbit !== undefined) {
+        const R = 40 + s.t * 190, a = s.orbit + s.t * 3.4; s.x = p.x + Math.cos(a) * R; s.y = p.y - 10 + Math.sin(a) * R; if (R > 420) s.gone = true;
+      } else if (s.home) {
         const e = near(S, s.x, s.y);
-        if (e) { const a = Math.atan2(e.y - s.y, e.x - s.x), k = Math.min(1, DT * (3 + s.t * 10)); s.vx += (Math.cos(a) * 420 - s.vx) * k; s.vy += (Math.sin(a) * 420 - s.vy) * k; } else s.vy -= 300 * DT;
+        if (e) { const a = Math.atan2(e.y - s.y, e.x - s.x), k = Math.min(1, DT * (3 + s.t * 10)); s.vx += (Math.cos(a) * s.home - s.vx) * k; s.vy += (Math.sin(a) * s.home - s.vy) * k; } else s.vy -= 300 * DT;
         if (s.t > 3) s.gone = true;
-      } else if (s.id === 'candy') { s.vy += 760 * DT; if (s.vy > 0) s.vx += (p.x - s.x) * 5 * DT; if (s.vy > 0 && s.y > p.y) s.gone = true; }
+      } else if (s.back) { s.vy += 760 * DT; if (s.vy > 0) s.vx += (p.x - s.x) * 5 * DT; if (s.vy > 0 && s.y > p.y) s.gone = true; }
       s.x += s.vx * DT; s.y += s.vy * DT;
-      if (s.y < -50 || s.x < -60 || s.x > W + 60 || s.y > S.H + 60) { s.gone = true; continue; }
+      if (s.orbit === undefined && (s.y < -50 || s.x < -60 || s.x > W + 60 || s.y > S.H + 60)) { s.gone = true; continue; }
       if (s.wave) for (const b of S.bullets) if (Math.abs(b.x - s.x) < s.r && Math.abs(b.y - s.y) < 16) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); }
+      if (s.wipe) for (const b of S.bullets) if (!b.gone && (b.x - s.x) ** 2 + (b.y - s.y) ** 2 < (b.r + s.r * .6) ** 2) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); }
       for (const e of S.foes) {
         if (e.gone || e.y < -10) continue;
         const inside = s.wave ? Math.abs(e.x - s.x) < s.r + e.r && Math.abs(e.y - s.y) < 14 + e.r : (e.x - s.x) ** 2 + (e.y - s.y) ** 2 < (e.r + s.r) ** 2;
         if (!inside) continue;
-        if (s.pierce) { if (s.seen[e.id] > s.t) continue; s.seen[e.id] = s.id === 'candy' ? s.t + .3 : 99; hurt(S, e, s.d); } else { s.gone = true; if (s.splash) blast(S, s.x, s.y, s.splash, s.d); else hurt(S, e, s.d); break; }
+        if (s.pierce) { if (s.seen[e.id] > s.t) continue; s.seen[e.id] = s.back ? s.t + .3 : 99; hurt(S, e, s.d); } else { s.gone = true; if (s.splash) blast(S, s.x, s.y, s.splash, s.d); else hurt(S, e, s.d); break; }
       }
     }
+  }
+
+  /** 仲間は、サンタの少し後ろをついてきて手伝う。 */
+  function helper(S) {
+    const a = S.pal, p = S.p; if (!a) return;
+    const side = p.x < 60 ? 36 : -36, k = Math.min(1, DT * 6); a.x += (p.x + side - a.x) * k; a.y += (p.y + 14 - a.y) * k; a.cd -= DT;
+    if (a.cd > 0) return;
+    const shot = (o) => { S.src = 'pal'; S.shots.push(Object.assign({ id: 'pal', x: a.x, y: a.y - 12, t: 0, vx: 0 }, o)); }, act = (cd) => { a.cd = cd; a.act = S.t; };
+    if (a.id === 'fawn') { let best = null, q = 260; for (const g of S.gems) if (!g.pull && g.y > 0) { const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < q) { q = d; best = g; } } if (best) { best.pull = true; act(a.v); } }
+    else if (a.id === 'yukio') { if (near(S, a.x, a.y)) { shot({ d: a.v, r: 8, vy: -240, home: 420, art: 'snow' }); act(1.1); } }
+    else if (a.id === 'dragon') { const e = near(S, a.x, a.y); if (e) { const t = Math.atan2(e.y - a.y, e.x - a.x); shot({ d: a.v, r: 14, vx: Math.cos(t) * 430, vy: Math.sin(t) * 430, pierce: true, seen: {}, art: 'fire' }); act(2.2); } }
+    else if (a.id === 'pen') { const b = S.bullets.filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 62)[0]; if (b) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); act(a.v); } }
+    else if (a.id === 'fairy') { if (!a.on) { a.on = true; a.cd = a.v - 3; } else if (p.hp < p.max) { p.hp++; S.ev.push({ k: 'heart' }); act(a.v); } }
+    else if (a.id === 'ginger') { const l = S.foes.filter((e) => e.type !== 'boss' && e.y > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 210); if (l.length) { l.forEach((e) => { e.stop = a.v; }); S.ev.push({ k: 'freeze', x: p.x, y: p.y }); act(10); } }
   }
 
   function damage(S) {
@@ -418,7 +476,7 @@
     if (!S.boss && !S.foes.length && S.next < S.plan.length && S.plan[S.next].at > S.t + .5) { const skip = S.plan[S.next].at - S.t - .5; for (let i = S.next; i < S.plan.length; i++) S.plan[i].at -= skip; }
 
     for (const e of S.foes) { if (e.type === 'boss') moveBoss(S, e); else moveFoe(S, e); }
-    weapons(S);
+    weapons(S); helper(S);
     if (S.state !== 'play') return;
     for (const e of S.foes) if (!e.gone && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (e.r * .8 + 5) ** 2) damage(S);
     for (const b of S.bullets) {
@@ -444,6 +502,6 @@
     if (S.state === 'play' && S.xp >= S.need) { S.xp -= S.need; S.lv++; S.need = Math.round(5 + S.lv * 2.2); S.state = 'choose'; roll(S); S.ev.push({ k: 'level' }); }
   }
 
-  const api = { W, DT, STAGES, LENGTH, WEAPONS, PASSIVES, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, bossOf, plan, rng };
+  const api = { W, DT, STAGES, LENGTH, WEAPONS, FUSED, MIX_LV, PALS, FOES, PASSIVES, maxLv, ready, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, bossOf, plan, rng };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(this);

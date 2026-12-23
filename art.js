@@ -12,18 +12,41 @@
     P(c, `M${x - s * 1.12} ${y - s * .75}h${s * 2.24}v${s * .45}h${-s * 2.24}z`, box); P(c, `M${x - s * .22} ${y - s * .75}h${s * .44}v${s * .45}h${-s * .44}z`, ribbon, 0);
     P(c, `M${x} ${y - s * .75}q${-s * .9} ${-s * .75} ${-s * .75} ${-s * .1}q${s * .3} ${s * .2} ${s * .75} ${s * .1}q${s * .9} ${-s * .75} ${s * .75} ${-s * .1}q${-s * .3} ${s * .2} ${-s * .75} ${s * .1}`, ribbon, 3);
   }
+  // ---------- 着がえ(強さは変わらない)。need: 必要な星の数 ----------
+  const SUITS = {
+    red: { name: '赤い服', need: 0, col: '#e8333f', glove: '#2f8f57' }, green: { name: '緑の服', need: 10, col: '#2f9c5c', glove: '#e8333f' }, blue: { name: '青い服', need: 25, col: '#3c7fd8', glove: '#ffd45e' },
+    deer: { name: 'トナカイの服', need: 45, col: '#a86b3b', glove: '#6b3f22', fur: '#e8c79c' }, cat: { name: '黒ねこの服', need: 70, col: '#3a3352', glove: '#ff9cb4', fur: '#574d78' }, king: { name: '王様の服', need: 100, col: '#8b3fd0', glove: '#ffd45e' },
+  };
+  const SLEDS = {
+    red: { name: '赤いそり', need: 0, col: '#d3202f', trim: '#ffd45e' }, green: { name: '緑のそり', need: 5, col: '#2a8450', trim: '#fff' }, candy: { name: 'おかしのそり', need: 15, col: '#ff7fae', trim: '#fff6df' },
+    ice: { name: '氷のそり', need: 35, col: '#74c8ec', trim: '#eafaff' }, night: { name: '星空のそり', need: 60, col: '#2a2f86', trim: '#c79bff' }, gold: { name: '金のそり', need: 90, col: '#f0b42e', trim: '#fff3b8' },
+  };
+  let look = 'red/red';
+  const at = (c, name, x, y, s, rot) => { c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(s, s); c.translate(-50, -50); ART[name](c); c.restore(); };
   const ART = {
-    santa(c) {
-      P(c, 'M10 66q-7 18 6 24M90 66q7 18-6 24', null, 10); P(c, 'M10 66q-7 18 6 24M90 66q7 18-6 24', null, 5, '#ffd45e');
-      O(c, 26, 42, 17, '#b98350', 4); O(c, 74, 44, 14, '#b98350', 4);
-      P(c, 'M29 34C28 14 44 4 60 8c14 3 20 14 21 24l-9-6 1 12z', '#e8333f');
-      O(c, 81, 33, 7, '#fff', 4);
+    santa(c, look) {
+      const [u, v] = (look || 'red/red').split('/'), s = SUITS[u] || SUITS.red, d = SLEDS[v] || SLEDS.red;
+      P(c, 'M10 66q-7 18 6 24M90 66q7 18-6 24', null, 10); P(c, 'M10 66q-7 18 6 24M90 66q7 18-6 24', null, 5, d.trim);
+      O(c, 26, 42, 17, '#b98350', 4); O(c, 74, 44, 14, '#b98350', 4); P(c, 'M24 72q2-16 18-18h16q16 2 18 18z', s.col);
+      if (u === 'deer') { P(c, 'M34 16Q24 14 22 0M27 10l-10-1M66 16q10-2 12-16M73 10l10-1', null, 8); P(c, 'M34 16Q24 14 22 0M27 10l-10-1M66 16q10-2 12-16M73 10l10-1', null, 4, '#e0a75f'); }
+      if (u === 'cat') { P(c, 'M30 26L28 2l17 11zM70 26L72 2 55 13z', s.col); P(c, 'M33 17l-1-8 6 4zM67 17l1-8-6 4z', '#ff9cb4', 0); }
+      if (u === 'deer' || u === 'cat') P(c, 'M28 36q-1-26 22-26t22 26z', s.col);
+      else if (u !== 'king') { P(c, 'M29 34C28 14 44 4 60 8c14 3 20 14 21 24l-9-6 1 12z', s.col); O(c, 81, 33, 7, '#fff', 4); }
       O(c, 50, 44, 20, '#ffd9b8', 4);
       P(c, 'M29 46c-6 22 8 34 21 34s27-12 21-34c-3 8-9 8-12 6-4 5-14 5-18 0-3 2-9 2-12-6z', '#fff');
-      P(c, 'M28 30q22-10 44 0 6 3 3 8-2 4-7 2-18-7-36 0-5 2-7-2-3-5 3-8z', '#fff');
-      eyes(c, 50, 45, 8, 3.2); O(c, 50, 51, 4.5, '#ff9c86', 0); O(c, 36, 51, 3.5, '#ffb3a1', 0); O(c, 64, 51, 3.5, '#ffb3a1', 0);
-      P(c, 'M12 62q38 13 76 0 3 34-38 34T12 62z', '#d3202f'); P(c, 'M12 62q38 13 76 0', null, 9); P(c, 'M12 62q38 13 76 0', null, 4.5, '#ffd45e');
-      star(c, 50, 83, 9, '#ffd45e', 3); O(c, 28, 66, 7, '#2f8f57', 4); O(c, 72, 66, 7, '#2f8f57', 4);
+      if (u === 'king') { P(c, 'M28 34L24 8l14 10L50 2l12 16L76 8l-4 26q-22-9-44 0z', '#ffd45e'); O(c, 50, 22, 4, '#ff3d57', 2.5); O(c, 35, 26, 2.6, '#59e0ff', 2); O(c, 65, 26, 2.6, '#59e0ff', 2); } else P(c, 'M28 30q22-10 44 0 6 3 3 8-2 4-7 2-18-7-36 0-5 2-7-2-3-5 3-8z', s.fur || '#fff');
+      eyes(c, 50, 45, 8, 3.2); O(c, 50, 51, 4.5, u === 'deer' ? '#ff3d4d' : '#ff9c86', 0); O(c, 36, 51, 3.5, '#ffb3a1', 0); O(c, 64, 51, 3.5, '#ffb3a1', 0);
+      const body = 'M12 62q38 13 76 0 3 34-38 34T12 62z'; P(c, body, d.col);
+      if (v !== 'red' && v !== 'green') {
+        c.save(); c.clip(new Path2D(body));
+        if (v === 'candy') for (let x = 4; x < 100; x += 18) P(c, `M${x} 100L${x + 16} 60h9L${x + 9} 100z`, '#fff', 0);
+        if (v === 'ice') { P(c, 'M14 96L34 64l8 34zM52 98l10-34 24 22z', '#d9f5ff', 0); P(c, 'M34 64l-6 32M62 64l6 32', null, 2, '#fff'); }
+        if (v === 'night') { for (const [x, y, r] of [[24, 78, 4], [36, 90, 2.6], [66, 90, 3], [77, 77, 4], [60, 78, 2], [38, 76, 2]]) star(c, x, y, r, '#fff3b8', 0); }
+        if (v === 'gold') P(c, 'M22 60l12 40h9L31 60zM60 60l10 40h5L65 60z', '#fff3b8', 0);
+        c.restore(); P(c, body, null);
+      }
+      P(c, 'M12 62q38 13 76 0', null, 9); P(c, 'M12 62q38 13 76 0', null, 4.5, d.trim);
+      star(c, 50, 83, 9, v === 'gold' ? '#ff5468' : '#ffd45e', 3); O(c, 28, 66, 7, s.glove, 4); O(c, 72, 66, 7, s.glove, 4);
     },
     soot(c) {
       let d = ''; for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9, r = i % 2 ? 34 : 46; d += (i ? 'L' : 'M') + (50 + Math.cos(a) * r) + ' ' + (50 + Math.sin(a) * r); }
@@ -142,6 +165,24 @@
     sock(c) { P(c, 'M36 24h32v34q0 34-34 34-20 0-20-16 0-14 22-16z', '#e8333f', 5); P(c, 'M30 10h44v18H30z', '#fff', 5); star(c, 30, 74, 8, '#ffd45e', 0); },
     milk(c) { P(c, 'M26 10h48l-6 82H32z', '#eaf6ff', 5); P(c, 'M29 32h42l-4 56H33z', '#fff', 0); ART.heart(c, 50, 62, 15, 3); },
     snack(c) { ART.cookie(c); },
+    // 合体わざ
+    meteor(c) { P(c, 'M4 26Q30 30 50 48L42 62Q26 40 4 26zM22 4Q44 16 62 38L50 46Q42 22 22 4zM2 54q20 2 34 14l-4 10Q20 62 2 54z', '#7ad3ff', 4); star(c, 64, 64, 31, '#ffe27a', 5); star(c, 64, 64, 15, '#fff', 0); },
+    hanabi(c) { for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, q = i % 2 ? 34 : 44; P(c, `M${50 + Math.cos(a) * 18} ${50 + Math.sin(a) * 18}L${50 + Math.cos(a) * q} ${50 + Math.sin(a) * q}`, null, 10); P(c, `M${50 + Math.cos(a) * 18} ${50 + Math.sin(a) * 18}L${50 + Math.cos(a) * q} ${50 + Math.sin(a) * q}`, null, 5.5, ['#ff5468', '#ffd45e', '#7dffcf'][i % 3]); } star(c, 50, 50, 21, '#fff3b8', 4); },
+    parade(c) { at(c, 'deer', 30, 38, .56); at(c, 'deer', 70, 38, .56); at(c, 'candy', 50, 68, .6); },
+    aurora(c) { P(c, 'M8 96Q20 50 8 4h22q10 46 0 92zM70 96q-10-46 0-92h22q-12 46 0 92z', '#7dffcf', 4); P(c, 'M17 92q8-42 2-84M81 92q-8-42-2-84', null, 5, '#c79bff'); at(c, 'bell', 50, 52, .7); },
+    yuki(c) { P(c, 'M34 74q-10 14-2 24 6-8 9-6 2 6 9 8 7-2 9-8 3-2 9 6 8-10-2-24z', '#ff9b3d', 4); O(c, 50, 58, 27, '#f4fbff', 5); O(c, 50, 30, 20, '#f4fbff', 5); eyes(c, 50, 29, 8, 3.4); angry(c, 50, 24, 8, 4); P(c, 'M46 34l5 10 5-10z', '#ff8b2b', 3); P(c, 'M31 46q19 11 38 0', null, 9); P(c, 'M31 46q19 11 38 0', null, 5, '#e8333f'); P(c, 'M24 56L8 70l18 4zM76 56l16 14-18 4z', '#ef5a4c', 4); },
+    ring(c) { for (let i = 0; i < 5; i++) { const a = i * Math.PI * .4 - .6; at(c, 'candy', 50 + Math.cos(a) * 31, 50 + Math.sin(a) * 31, .4, a); } at(c, 'bell', 50, 50, .32); },
+    fire(c) { P(c, 'M50 2q34 30 34 58 0 36-34 36T16 60Q16 32 50 2z', '#ff7a2e', 6); P(c, 'M50 34q18 16 18 32 0 20-18 20T32 66q0-16 18-32z', '#ffe27a', 0); },
+    // 仲間
+    p_fawn(c) {
+      P(c, 'M34 26Q26 16 30 6M66 26q8-10 4-20', null, 8); P(c, 'M34 26Q26 16 30 6M66 26q8-10 4-20', null, 4, '#e0a75f'); P(c, 'M28 40L6 32q2 18 20 20zM72 40l22-8q-2 18-20 20z', '#c98a52', 4);
+      P(c, 'M50 20q28 0 28 34 0 36-28 36T22 54q0-34 28-34z', '#c98a52', 5); O(c, 50, 70, 17, '#f0d0a8', 0, 14); eyes(c, 50, 50, 13, 5.5); O(c, 39, 48, 2, '#fff'); O(c, 65, 48, 2, '#fff'); O(c, 50, 64, 6.5, '#ff3d4d', 3); P(c, 'M44 76q6 5 12 0', null, 3); for (const [x, y] of [[40, 30], [50, 34], [60, 30]]) O(c, x, y, 2.6, '#f0d0a8');
+    },
+    p_yukio(c) { O(c, 50, 68, 27, '#fff', 5); O(c, 50, 36, 23, '#fff', 5); P(c, 'M26 30Q28 6 50 8t24 22q-24-9-48 0z', '#3c9c6a', 5); O(c, 50, 7, 6, '#fff', 4); eyes(c, 50, 38, 9, 4); P(c, 'M46 43h9l-4 6z', '#ff8b2b', 2.5); O(c, 34, 46, 4, '#ffb3c2'); O(c, 66, 46, 4, '#ffb3c2'); P(c, 'M30 56q20 11 40 0', null, 9); P(c, 'M30 56q20 11 40 0', null, 5, '#ffd45e'); O(c, 50, 74, 3); O(c, 50, 84, 3); },
+    p_pen(c) { P(c, 'M22 52Q6 62 10 78q12-2 16-10zM78 52q16 10 12 26-12-2-16-10z', '#2c3d73', 4); P(c, 'M50 8q30 2 30 46 0 38-30 38T20 54Q20 10 50 8z', '#3a5099', 5); P(c, 'M50 30q8-10 17-2 8 10 4 34-4 24-21 24T29 62q-4-24 4-34 9-8 17 2z', '#fff', 0); eyes(c, 50, 40, 10, 4.6); O(c, 38, 38, 1.6, '#fff'); O(c, 58, 38, 1.6, '#fff'); P(c, 'M42 47h16l-8 9z', '#ffb52e', 3); O(c, 33, 52, 4, '#ffb3c2'); O(c, 67, 52, 4, '#ffb3c2'); P(c, 'M28 90h18v6H28zM54 90h18v6H54z', '#ffb52e', 3); },
+    p_fairy(c) { P(c, 'M40 52Q8 24 6 46q0 18 32 18zM60 52q32-28 34-6 0 18-32 18z', '#d5f3ff', 4); P(c, 'M50 50l20 40q-20 9-40 0z', '#7dd8b8', 4); star(c, 50, 36, 32, '#ffe27a', 5); eyes(c, 50, 36, 7, 3.4); O(c, 39, 43, 3, '#ffab8f'); O(c, 61, 43, 3, '#ffab8f'); P(c, 'M46 43q4 4 8 0', null, 2.5); },
+    p_ginger(c) { P(c, 'M36 52Q14 44 8 54q-2 12 24 14l-6 18q4 12 16 6l8-14 8 14q12 6 16-6l-6-18q26-2 24-14-6-10-28-2z', '#c9803f', 5); O(c, 50, 32, 25, '#c9803f', 5); P(c, 'M31 22q6-9 12-10M57 12q8 3 12 10M14 56l8 3M86 56l-8 3', null, 3.5, '#fff'); eyes(c, 50, 31, 9, 4); P(c, 'M41 40q9 8 18 0', null, 3.5, '#fff'); O(c, 50, 62, 3.6, '#ff5468', 2); O(c, 50, 73, 3.6, '#7dffcf', 2); },
+    p_dragon(c) { P(c, 'M30 56Q4 36 6 58q8 0 8 10 10-4 18 4zM70 56q26-20 24 2-8 0-8 10-10-4-18 4z', '#ff9b6b', 4); P(c, 'M50 46q24 4 22 32-4 14-22 14T28 78q-2-28 22-32z', '#5cc27a', 5); O(c, 50, 74, 13, '#ffeeb0', 0, 15); P(c, 'M34 18L28 2l16 10zM66 18l6-16-16 10z', '#ffeeb0', 4); O(c, 50, 34, 26, '#5cc27a', 5, 23); eyes(c, 50, 31, 12, 5); O(c, 40, 29, 1.9, '#fff'); O(c, 64, 29, 1.9, '#fff'); O(c, 45, 43, 1.7, INK); O(c, 55, 43, 1.7, INK); P(c, 'M40 48q10 6 20 0', null, 3); O(c, 32, 42, 4, '#ffab8f'); O(c, 68, 42, 4, '#ffab8f'); },
     // 工場の道具
     t_power(c) { P(c, 'M30 92V66Q12 54 14 38q2-10 12-4l8 8V16q0-10 10-10h26q14 0 14 14v24q0 14-10 22v26z', '#e8333f', 5); P(c, 'M26 74h52v18H26z', '#fff', 5); star(c, 58, 40, 15, '#ffd45e', 3); },
     t_heart(c) { P(c, 'M10 82h66q16 0 16-16', null, 11); P(c, 'M10 82h66q16 0 16-16', null, 5, '#ffd45e'); P(c, 'M26 70v12M62 68v14', null, 6); P(c, 'M8 30q34 20 60 4 16-10 20 4l-6 32H22Q8 60 8 30z', '#9fb4c9', 5); ART.heart(c, 46, 54, 12, 3); O(c, 20, 44, 2.5, INK); O(c, 74, 42, 2.5, INK); },
@@ -157,10 +198,11 @@
   const cache = {};
   /** 絵を、画面の細かさに合わせて1度だけ描いておく。 */
   function sprite(name, size, scale, white) {
-    const px = Math.ceil(size * scale), key = name + px + (white || '');
+    if (name === 'santa') name += ':' + look;
+    const px = Math.ceil(size * scale), [art, sub] = name.split(':'), key = name + px + (white || '');
     if (cache[key]) return cache[key];
     const k = document.createElement('canvas'); k.width = k.height = px;
-    const c = k.getContext('2d'); c.lineJoin = c.lineCap = 'round'; c.setTransform(px / 108, 0, 0, px / 108, px * 4 / 108, px * 4 / 108); ART[name](c);
+    const c = k.getContext('2d'); c.lineJoin = c.lineCap = 'round'; c.setTransform(px / 108, 0, 0, px / 108, px * 4 / 108, px * 4 / 108); ART[art](c, sub);
     if (white) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = white === 'shadow' ? '#0b1030' : 'rgba(255,255,255,.72)'; c.fillRect(0, 0, px, px); }
     return (cache[key] = k);
   }
@@ -302,5 +344,5 @@
     const g = c.createLinearGradient(0, H - 60, 0, H); g.addColorStop(0, 'rgba(20,28,69,0)'); g.addColorStop(1, '#141c45'); c.fillStyle = g; c.fillRect(0, H - 60, W, 60);
     return k;
   }
-  window.Art = { sprite, workshop, backdrop, mist, WORLDS };
+  window.Art = { SUITS, SLEDS, setLook: (a, b) => { look = a + '/' + b; }, sprite, workshop, backdrop, mist, WORLDS };
 })();
