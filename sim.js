@@ -20,13 +20,13 @@
   };
   // ---------- 合体わざ(配列は Lv1〜3) ----------
   // from の2つを両方 MIX_LV まで育てると選べる。もとの2つは消えて、武器のわくが1つ空く
-  const MIX_LV = 3, FUSED = {
-    meteor: { name: '追いかけ流れ星', from: ['star', 'snow'], note: '流れ星が敵を追いかける', cd: [.24, .22, .2], n: [5, 5, 6], d: [12, 14, 15], r: [28, 32, 36] },
-    hanabi: { name: '星の花火', from: ['star', 'bomb'], note: 'ばくはつして、星が飛びちる', cd: [.8, .75, .7], n: [2, 2, 3], d: [56, 70, 70], r: [62, 68, 74] },
-    parade: { name: 'トナカイ大行進', from: ['candy', 'deer'], note: '走りぬけて、またもどってくる', cd: [1.2, 1.15, 1.1], n: [4, 4, 5], d: [60, 76, 80], r: [20, 21, 22] },
-    aurora: { name: 'オーロラベル', from: ['bell', 'beam'], note: '光の柱と、たまを消す大きな波', cd: [3.2, 3.1, 3], n: [2, 2, 2], d: [23, 27, 31], r: [15, 16, 17] },
-    yuki: { name: '雪だるまロケット', from: ['snow', 'bomb'], note: '敵を追いかけて、大ばくはつ', cd: [1.1, 1.05, 1], n: [2, 2, 3], d: [78, 94, 88], r: [66, 72, 78] },
-    ring: { name: 'ぐるぐるキャンディ', from: ['candy', 'bell'], note: 'まわりながら広がる。たまも少し消す', cd: [2.1, 2, 1.9], n: [6, 7, 8], d: [70, 78, 84], r: [19, 21, 23] },
+  const MIX_LV = 4, FUSED = {
+    meteor: { name: '追いかけ流れ星', from: ['star', 'snow'], note: '流れ星が敵を追いかける', cd: [.24, .22, .2], n: [5, 5, 6], d: [12, 14, 15], r: [30, 34, 36] },
+    hanabi: { name: '星の花火', from: ['star', 'bomb'], note: 'ばくはつして、星が飛びちる', cd: [.8, .75, .7], n: [2, 2, 3], d: [58, 72, 70], r: [68, 71, 74] },
+    parade: { name: 'トナカイ大行進', from: ['candy', 'deer'], note: '走りぬけて、またもどってくる', cd: [1.2, 1.15, 1.1], n: [4, 4, 5], d: [58, 72, 80], r: [21, 21, 22] },
+    aurora: { name: 'オーロラベル', from: ['bell', 'beam'], note: '光の柱と、たまを消す大きな波', cd: [3.1, 3, 3], n: [2, 2, 2], d: [24, 28, 31], r: [16, 16, 17] },
+    yuki: { name: '雪だるまロケット', from: ['snow', 'bomb'], note: '敵を追いかけて、大ばくはつ', cd: [1.1, 1.05, 1], n: [2, 2, 3], d: [86, 102, 88], r: [72, 75, 78] },
+    ring: { name: 'ぐるぐるキャンディ', from: ['candy', 'bell'], note: 'まわりながら広がる。たまも少し消す', cd: [2.1, 2, 1.9], n: [6, 7, 8], d: [64, 74, 84], r: [20, 21, 23] },
   };
   const spec = (id) => WEAPONS[id] || FUSED[id], maxLv = (id) => (FUSED[id] ? 3 : 5);
   const ready = (S) => Object.keys(FUSED).filter((k) => FUSED[k].from.every((q) => (S.w[q] || 0) >= MIX_LV));
@@ -117,7 +117,6 @@
     heart: { name: 'がんじょうなそり', cost: [150, 400, 800], text: (n) => 'ハート +' + n },
     magnet: { name: '磁石のベルト', cost: steps(10, 15, 10), text: (n) => '結晶を集める広さ +' + n * 5 + '%' },
     dice: { name: 'ふしぎなサイコロ', cost: [40, 90, 160], text: (n) => 'スキルの選び直し +' + n + '回' },
-    bag: { name: '旅のかばん', cost: [250, 700], text: (n) => '最初に選べるスキル +' + n + 'こ' },
     angel: { name: '復活のベル', cost: [1000], text: () => 'ハートがなくなっても、1回だけ復活' },
   };
   /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。途中でやめたら、その7割。 */
@@ -130,7 +129,7 @@
       stage, d, easy, W, H, t: 0, rand: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed), plan: plan(stage), next: 0, state: 'play',
       p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: hearts, max: hearts, inv: 1, shield: 0, shieldCd: 0 },
       foes: [], shots: [], bullets: [], gems: [], beams: [], lasers: [], ev: [],
-      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3 + (up.dice || 0), choices: null, boss: null, hits: 0, kills: 0, free: (stage >= 8 ? 2 : 1) + (up.bag || 0), id: 1,
+      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: 3 + (up.dice || 0), choices: null, boss: null, hits: 0, kills: 0, free: stage >= 8 ? 2 : 1, id: 1,
       tally: {}, mixed: [], pal: PALS[opt.pal] ? { id: opt.pal, v: PALS[opt.pal].v(clamp(opt.palLv || 1, 1, 10)), x: W / 2 - 34, y: H - 92, cd: 3 } : null,
       power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
       oni: stage >= 8 ? Math.min(1, (stage - 7) / 13) : 0, // おにの強さ 0〜1
@@ -155,7 +154,7 @@
     if (mine.length) take(mine);
     // 合体できる時は、必ず出す
     if (mix.length) out.push(mix[Math.floor(S.rand() * mix.length)]);
-    while (out.length < 4 && pool.length) take(pool);
+    while (out.length < 3 && pool.length) take(pool);
     if (!out.length) out.push('snack');
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(S.rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
     S.choices = out;

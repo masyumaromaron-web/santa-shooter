@@ -16,6 +16,8 @@
   const news = () => owned().length > store.known || Object.keys(Sim.PALS).some((i) => !store.pals[i] && Sim.PALS[i].cost[0] <= store.gifts);
   if (store.pal && !(Sim.PALS[store.pal] && has('pal', store.pal))) store.pal = '';
   Art.setLook(store.suit, store.sled);
+  // 「旅のかばん」はなくしたので、使ったプレゼントを返す
+  if (store.up.bag) { store.gifts += store.up.bag > 1 ? 950 : 250; delete store.up.bag; save(); }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const RANK = ['やさしい', 'ふつう', 'おに', '大おに'];
   const recKey = (n) => (store.set.easy ? 'e' : '') + n;
