@@ -104,6 +104,9 @@
   const level = (s) => (s <= 20 ? s : s <= 40 ? 17 + (s - 21) * .4 : 25 + (s - 41) * .4);
   const LENGTH = 92; // 敵の群れを出し終える目安の秒数。敵がいなくなって3秒でボスが来る
 
+  /** 40からは弾が多く速くなりすぎるので、弾だけを弱める(敵とボスの体力はそのまま上がる)。 */
+  const soft = (s) => s >= 40;
+
   /** ステージごとの敵の出かた。毎回同じなので、おぼえて上手になれる。 */
   function plan(stage) {
     const R = rng(stage * 7919), out = [];
@@ -149,7 +152,7 @@
       tally: {}, mixed: [], pal: PALS[opt.pal] ? { id: opt.pal, v: PALS[opt.pal].v(clamp(opt.palLv || 1, 1, 10)), x: W / 2 - 34, y: H - 92, cd: 3 } : null,
       power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
       oni: stage >= 8 ? Math.min(1, (stage - 7) / 13) : 0, // おにの強さ 0〜1
-      bulletV: (100 + d * 4) * (easy ? .68 : 1), hpK: (1 + (d - 1) * .075 + Math.max(0, d - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
+      soft: soft(stage), bulletV: (soft(stage) ? 172 + (stage - 40) * .6 : 100 + d * 4) * (easy ? .68 : 1), hpK: (1 + (d - 1) * .075 + Math.max(0, d - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
     };
   }
 
@@ -243,7 +246,7 @@
     } else foe(S, 'box', 70 + R() * (W - 140), -30, { v: 30, cd: 2 });
   }
 
-  const cap = (S) => (S.boss ? 110 : 30 + S.d * 3);
+  const cap = (S) => (S.soft ? (S.boss ? 60 : 50) : S.boss ? 110 : 30 + S.d * 3);
   function shoot(S, x, y, ang, v, r) {
     if (S.bullets.length >= cap(S)) return;
     S.bullets.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r: r || 6 });
@@ -255,7 +258,7 @@
   function moveFoe(S, e) {
     if (e.stop > 0) { e.stop -= DT; e.hit = Math.max(0, e.hit - DT); return; }
     e.t += DT; e.hit = Math.max(0, e.hit - DT); e.cd -= DT;
-    const v = S.bulletV, slow = (S.easy ? 1.6 : 1) * (1 - S.oni * .4);
+    const v = S.bulletV, slow = (S.easy ? 1.6 : 1) * (1 - S.oni * .4) * (S.soft ? 1.45 : 1);
     if (e.type === 'soot') e.y += e.v * DT;
     else if (e.type === 'bat') {
       e.y += e.v * DT; e.x = e.x0 + Math.sin(e.t * e.w) * e.a;
@@ -296,7 +299,7 @@
       // ふくらんでから、まわりにたまを出す
       if (e.t < 11) e.y += (e.ty - e.y) * Math.min(1, DT * 2); else e.y += 80 * DT;
       e.x = clamp(e.x0 + Math.sin(e.t * .9) * 26, 22, W - 22); e.puff = e.t < 11 ? clamp(1 - e.cd / .8, 0, 1) : 0;
-      if (e.cd <= 0) { e.cd = 3.2 * slow; if (e.t < 11 && canShoot(S, e)) { const n = S.easy ? 7 : 10, o = S.rand() * 6; for (let i = 0; i < n; i++) shoot(S, e.x, e.y, o + i * Math.PI * 2 / n, v * .8); } }
+      if (e.cd <= 0) { e.cd = 3.2 * slow; if (e.t < 11 && canShoot(S, e)) { const n = S.easy ? 6 : 8, o = S.rand() * 6; for (let i = 0; i < n; i++) shoot(S, e.x, e.y, o + i * Math.PI * 2 / n, v * .8); } }
     } else if (e.type === 'ghost') {
       // 消えている間は、こうげきも体当たりもすりぬける
       e.y += e.v * DT; e.x = clamp(e.x0 + Math.sin(e.t * 1.2) * 46, 18, W - 18); e.fade = Math.sin(e.t * 2) > .35;
@@ -374,16 +377,16 @@
       if (b.rest) b.pt = S.easy ? 2 : 1.3; else { b.n++; b.pt = 6; b.cd = 0; }
     }
     if (!b.rest && b.cd <= 0) {
-      const set = BOSSES[b.kind].set, q = clamp((S.d - 1) / 19 * .85 + (angry ? .2 : 0) - (S.easy ? .3 : 0), 0, 1);
+      const set = BOSSES[b.kind].set, q = clamp((S.d - 1) / 19 * .85 + (angry ? .2 : 0) - (S.easy ? .3 : 0) - (S.soft ? .25 : 0), 0, 1);
       b.pattern = set[b.n % set.length];
-      b.cd = PATTERN[b.pattern](S, b, q) * (S.easy ? 1.35 : 1);
+      b.cd = PATTERN[b.pattern](S, b, q) * (S.easy ? 1.35 : 1) * (S.soft ? 1.4 : 1);
     }
     // おにのボスは、休みの間も、怒ってからも、軽い攻撃を重ねてくる
     if (S.oni && b.t > 3) {
       b.cd2 = (b.cd2 || 0) - DT;
       if (b.cd2 <= 0) {
         const wide = !b.rest && (b.pattern === 'wall' || b.pattern === 'laser' || b.pattern === 'thunder');
-        b.cd2 = wide ? 1.4 : (1.5 - S.oni * .6) * (S.easy ? 1.6 : 1);
+        b.cd2 = wide ? 1.4 : (1.5 - S.oni * .6) * (S.easy ? 1.6 : 1) * (S.soft ? 1.6 : 1);
         if (!wide) { const n = angry ? 3 : 2, a = aim(S, b); for (const side of [-34, 34]) for (let i = 0; i < n; i++) shoot(S, b.x + side, b.y + 10, a + (i - (n - 1) / 2) * .34 + (side < 0 ? .12 : -.12), S.bulletV * (1 + i * .06), 5); }
       }
     }
