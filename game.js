@@ -42,7 +42,7 @@
   }
 
   // ---------- 進行 ----------
-  let S = null, screen = 'home', left = 0, prev = 0, scroll = 0, shake = 0, parts = [], rings = [], ending = 0, lvAt = 0;
+  let S = null, screen = 'home', left = 0, prev = 0, scroll = 0, shake = 0, parts = [], rings = [], crits = [], ending = 0, lvAt = 0;
   const flakes = Array.from({ length: 34 }, () => ({ x: Math.random() * W, y: Math.random() * 800, r: 1 + Math.random() * 1.8, v: 30 + Math.random() * 50 }));
   const open = () => document.querySelector('dialog[open]');
   function show(name) {
@@ -110,6 +110,7 @@
   const FOE_INFO = {
     soot: ['すすぼうず', '横に並んで下りてくる。すき間を通ろう'], bat: ['氷こうもり', '左右にゆれながら飛ぶ'], snowman: ['おこった雪だるま', '止まって、サンタをねらってうつ'], rocket: ['いたずらロケット', '光った所に、まっすぐ落ちてくる'], nut: ['くるみわり兵', '横に歩きながら、下にうつ'], box: ['びっくりプレゼント', 'かたい。たおすとハートが出ることも'],
     top: ['くるくるごま', 'かべではね返りながら下りてくる'], jelly: ['ぷるぷるゼリー', 'たおすと、2つに分かれる'], ember: ['はじける火の玉', '真ん中まで来ると、はじけてたまを出す'], ufo: ['小さな宇宙船', 'すばやく横に動いて、2発うつ'],
+    fish: ['はりふぐ', 'ふくらむと、まわりにたまを出す'], ghost: ['消えるおばけ', '消えている間は、こうげきがすりぬける'], cloud: ['かみなり雲', 'サンタの上に来て、かみなりを落とす'], clock: ['目ざまし時計', 'ベルが鳴ると、急に速くなる'],
   };
   let bookTab = 'foe';
   function book() {
@@ -131,14 +132,16 @@
   // ---------- ステージの地図 ----------
   const NAMES = ['雪の広場', 'パン屋の通り', '大きな時計台', 'ねむる駅', '町の門', '森の入口', 'リスの小道', 'まよいの森', '古い山小屋', '大もみの木', '氷の川', 'つららの道', '青いどうくつ', 'ふぶきの谷', '光る氷山', '黒い雲', 'かみなり橋', '赤い月', '城の門', '氷の王の城',
     'つみ木の門', '線路の橋', 'こまの広場', '人形の家', 'ねじまき工場', 'クッキーの海岸', 'わたあめの野原', 'ゼリーの池', 'チョコの川', 'ケーキの城',
-    '湯けむりの村', '石の谷', '赤い川', 'けむりの道', '火の山の頂上', '流れ星の道', '月のうら側', 'こわれた宇宙船', '光の輪', '宇宙の果て'];
+    '湯けむりの村', '石の谷', '赤い川', 'けむりの道', '火の山の頂上', '流れ星の道', '月のうら側', 'こわれた宇宙船', '光の輪', '宇宙の果て',
+    'さんごの庭', '貝がらの道', 'しずんだ船', '海草の迷路', '大だこの海', 'きりの入口', '古い井戸', '笑い声の林', 'かぼちゃ畑', 'おばけやしき',
+    '雲の階段', '風の橋', '雨の門', 'いなずまの谷', 'かみなりの城', '砂時計の広場', '歯車の道', '止まった町', '光の階段', '時の王の城'];
   const WORLDS = Sim.STAGES / 5, STEP = 92, GAP = 74, LAND = STEP * 5 + GAP, FOOT = 200, MAPH = LAND * WORLDS + FOOT; // FOOT: いちばん下の余白(選んだステージの札がかぶる分)
   const spot = (n) => ({ x: W / 2 + Math.sin((n - 1) * 1.25 + .5) * 108, y: MAPH - FOOT - 18 - (n - 1) * STEP - Math.floor((n - 1) / 5) * GAP });
   const recOf = (n) => store.rec[recKey(n)];
   const beaten = (kind) => { for (let i = 1; i <= Sim.STAGES; i++) if (Sim.bossOf(i) === kind && (store.rec[i] || store.rec['e' + i])) return true; return false; };
   let chosen = 0, mapK = 0;
   function paintMap() {
-    const c = $('mapArt'), q = Math.min(2, k); if (mapK === q) return; mapK = q;
+    const c = $('mapArt'), q = Math.min(1.7, k); /* 地図は長いので、少しだけ粗くして軽くする */ if (mapK === q) return; mapK = q;
     c.width = Math.round(W * q); c.height = Math.round(MAPH * q); const x = c.getContext('2d'); x.scale(q, q);
     for (let w = 0; w < WORLDS; w++) { const h = LAND + (w ? 60 : FOOT); x.drawImage(Art.backdrop(w, W, 800, q, Sim.rng(w + 5)), 0, 0, W * q, h * q, 0, MAPH - FOOT - (w + 1) * LAND, W, h); }
     // 世界のさかい目は雲でつなぐ
@@ -178,7 +181,7 @@
   function start(n) {
     Sound.wake(); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     bank(); show('play'); resize();
-    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {}, pal: store.pal, palLv: store.pals[store.pal] }); parts = []; rings = []; ending = 0; left = 0; finger = null; shown = {};
+    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {}, pal: store.pal, palLv: store.pals[store.pal] }); parts = []; rings = []; crits = []; ending = 0; left = 0; finger = null; shown = {};
     $('guide').hidden = store.seen; store.last = n; setTimeout(() => { $('guide').hidden = true; }, 9000); say('ステージ ' + n, 1500); Sound.bgm(true); save();
   }
   let sayT;
@@ -209,6 +212,7 @@
     if (!S || S.state !== 'play' || open()) return;
     finger = null; $('owned').innerHTML = '';
     for (const id of [...Object.keys(S.w), ...Object.keys(S.pas)]) { const d = document.createElement('div'); d.append(icon(id, 40), 'Lv' + (S.w[id] || S.pas[id])); $('owned').append(d); }
+    $('critNow').textContent = 'クリティカル ' + Math.round(Sim.critRate(S) * 100) + '%で、強さ' + +Sim.critPower(S).toFixed(1) + '倍';
     $('paused').showModal();
   }
   $('pause').onclick = pause; $('resume').onclick = () => $('paused').close(); $('paused').addEventListener('close', () => { prev = 0; });
@@ -251,13 +255,14 @@
   addEventListener('keyup', (e) => { keys[e.key] = false; });
 
   // ---------- 演出 ----------
-  const COLORS = { soot: '#8d80bd', bat: '#9fe4f7', snowman: '#fff', rocket: '#ff8a6b', nut: '#7fb0f5', box: '#c79bff', top: '#ff8a6b', jelly: '#a8f0a0', drop: '#a8f0a0', ember: '#ffb04a', ufo: '#b9a5ff' };
+  const COLORS = { soot: '#8d80bd', bat: '#9fe4f7', snowman: '#fff', rocket: '#ff8a6b', nut: '#7fb0f5', box: '#c79bff', top: '#ff8a6b', jelly: '#a8f0a0', drop: '#a8f0a0', ember: '#ffb04a', ufo: '#b9a5ff', fish: '#ffc04a', ghost: '#eef0ff', cloud: '#a9b5e0', clock: '#ff8a8a' };
   function burst(x, y, color, n, v) { if (parts.length > 170) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, s = v * (.4 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .35 + Math.random() * .3, r: 2 + Math.random() * 3, color }); } }
   function events() {
     for (const e of S.ev) {
       if (e.k === 'pop') { burst(e.x, e.y, COLORS[e.type], e.type === 'box' ? 16 : 6, 130); rings.push({ x: e.x, y: e.y, r: e.r * 1.8, t: 0, c: '#fff' }); Sound.se('pop'); }
       else if (e.k === 'blast') { rings.push({ x: e.x, y: e.y, r: e.r, t: 0, c: '#ffd45e', fill: true }); Sound.se('blast'); }
       else if (e.k === 'fire') { if (e.id === 'star' || e.id === 'bell' || e.id === 'beam') Sound.se(e.id); else if (Sim.FUSED[e.id]) Sound.se(e.id === 'aurora' || e.id === 'ring' ? 'bell' : 'star'); }
+      else if (e.k === 'crit') { if (crits.length < 12) crits.push({ x: e.x + (Math.random() - .5) * 16, y: e.y, n: Math.round(e.d), t: 0 }); burst(e.x, e.y, '#ffe27a', 3, 120); Sound.se('crit'); }
       else if (e.k === 'erase') burst(e.x, e.y, '#ffe27a', 2, 60);
       else if (e.k === 'ouch') { shake = .35; burst(e.x, e.y, '#ff5468', 18, 190); Sound.se('ouch'); }
       else if (e.k === 'shield') { rings.push({ x: e.x, y: e.y, r: 90, t: 0, c: '#7dffcf' }); Sound.se('shield'); }
@@ -309,8 +314,9 @@
     for (const b of S.beams) { const g = ctx.createLinearGradient(b.x - b.r, 0, b.x + b.r, 0); g.addColorStop(0, 'rgba(125,255,207,0)'); g.addColorStop(.3, 'rgba(125,255,207,.6)'); g.addColorStop(.5, 'rgba(255,255,255,.85)'); g.addColorStop(.7, 'rgba(199,155,255,.6)'); g.addColorStop(1, 'rgba(199,155,255,0)'); ctx.fillStyle = g; ctx.fillRect(b.x - b.r, -top - 20, b.r * 2, b.y + top + 20); }
     for (const g of S.gems) g.heart ? img('heart', g.x, g.y, 24 + Math.sin(now / 150) * 2) : img(g.v > 2 ? 'gem2' : 'gem', g.x, g.y, g.v > 2 ? 19 : 14);
     for (const e of S.foes) {
+      ctx.globalAlpha = e.fade ? .2 : 1;
       if (e.warn) { ctx.fillStyle = e.warn === 2 ? 'rgba(255,70,90,.42)' : 'rgba(255,200,90,.22)'; ctx.fillRect(e.x - 13, e.y, 26, S.H + 60); }
-      if (e.type === 'boss') { const m = 132 + Math.sin(now / 260) * 3; img('boss' + e.kind, e.x, e.y, m, e.angry && !calm ? Math.sin(now / 60) * .03 : 0, e.hit > .05); } else img(e.type, e.x, e.y, e.r * 2.5, e.type === 'soot' ? Math.sin(e.t * 4) * .2 : e.type === 'box' ? Math.sin(e.t * 5) * .06 : e.type === 'top' ? Math.sin(e.t * 16) * .2 : e.type === 'ufo' ? (e.tx - e.x) * .004 : 0, e.hit > 0 || (e.warn2 && Math.sin(now / 45) > .3));
+      if (e.type === 'boss') { const m = 132 + Math.sin(now / 260) * 3; img('boss' + e.kind, e.x, e.y, m, e.angry && !calm ? Math.sin(now / 60) * .03 : 0, e.hit > .05); } else img(e.type, e.x, e.y, e.r * 2.5 * (1 + (e.puff || 0) * .3), e.type === 'soot' ? Math.sin(e.t * 4) * .2 : e.type === 'box' ? Math.sin(e.t * 5) * .06 : e.type === 'top' ? Math.sin(e.t * 16) * .2 : e.type === 'ufo' ? (e.tx - e.x) * .004 : 0, e.hit > 0 || (e.warn2 && Math.sin(now / 45) > .3));
       if (e.stop > 0) { ctx.fillStyle = 'rgba(160,225,255,.45)'; ctx.strokeStyle = '#d9f5ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.25, 0, 7); ctx.fill(); ctx.stroke(); }
     }
     ctx.globalAlpha = .92;
@@ -323,6 +329,10 @@
     ctx.globalAlpha = 1;
     rings = rings.filter((r) => r.t < 1); for (const r of rings) { r.t += .06; const q = r.r * (.4 + r.t * .6); ctx.globalAlpha = Math.max(0, 1 - r.t) * .8; ctx.beginPath(); ctx.arc(r.x, r.y, q, 0, 7); if (r.fill) { ctx.fillStyle = 'rgba(255,212,94,.45)'; ctx.fill(); } ctx.strokeStyle = r.c; ctx.lineWidth = 3; ctx.stroke(); }
     parts = parts.filter((q) => q.t < q.life); for (const q of parts) { q.t += 1 / 60; q.x += q.vx / 60; q.y += q.vy / 60; ctx.globalAlpha = 1 - q.t / q.life; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    // クリティカルの数字
+    crits = crits.filter((q) => q.t < .7); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    for (const q of crits) { q.t += 1 / 60; const s = 17 * (1 + Math.max(0, .12 - q.t) * 5); ctx.globalAlpha = Math.min(1, (.7 - q.t) * 4); ctx.font = '900 ' + s.toFixed(1) + 'px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#7a1f2e'; ctx.strokeText(q.n + '!', q.x, q.y - q.t * 34); ctx.fillStyle = '#ffe14d'; ctx.fillText(q.n + '!', q.x, q.y - q.t * 34); }
     ctx.globalAlpha = 1;
     if (S.pal && S.state !== 'lose') { const a = S.pal, q = S.t - (a.act === undefined ? -9 : a.act); img('p_' + a.id, a.x, a.y - 8 + (calm ? 0 : Math.sin(now / 260) * 3) - (q < .3 ? Math.sin(q / .3 * Math.PI) * 9 : 0), 34); }
     if (S.state !== 'lose') {

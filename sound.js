@@ -17,6 +17,7 @@
     star: [.16, (t) => tone(900, t, .05, 'triangle', .02, 600)], pop: [.05, (t) => tone(420, t, .12, 'square', .035, 90)], gem: [.05, (t) => tone(1250, t, .07, 'sine', .05, 1700)],
     blast: [.09, (t) => { tone(160, t, .22, 'sawtooth', .06, 45); }], bell: [.2, (t) => { tone(1568, t, .5, 'sine', .06); tone(2093, t, .4, 'sine', .03); }], beam: [.3, (t) => tone(520, t, .6, 'sawtooth', .025, 780)],
     ouch: [.1, (t) => { tone(330, t, .3, 'square', .1, 80); }], shield: [.1, (t) => tone(700, t, .3, 'sine', .12, 1400)], heart: [.1, (t) => { tone(784, t, .12, 'triangle', .12); tone(1175, t + .1, .2, 'triangle', .12); }],
+    crit: [.09, (t) => { tone(1500, t, .09, 'square', .03, 2300); tone(260, t, .1, 'triangle', .07, 120); }],
     level: [.1, (t) => [523, 659, 784, 1046].forEach((f, i) => tone(f, t + i * .07, .18, 'triangle', .12))], pick: [.05, (t) => tone(880, t, .12, 'triangle', .12, 1320)],
     boss: [.1, (t) => [0, .3, .6].forEach((d) => tone(196, t + d, .22, 'sawtooth', .09, 150))], win: [.1, (t) => [523, 523, 659, 784, 659, 784, 1046].forEach((f, i) => tone(f, t + i * .12, .3, 'triangle', .14))],
     lose: [.1, (t) => [392, 349, 311, 262].forEach((f, i) => tone(f, t + i * .2, .3, 'triangle', .13))],

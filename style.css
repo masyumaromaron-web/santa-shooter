@@ -99,3 +99,5 @@ dialog::backdrop { background: rgba(8, 10, 32, .6); }
 #result { text-align: center; } #resultArt { width: 116px; height: 116px; margin: 0 auto; } #resultStars { font-size: 34px; line-height: 1; color: var(--gold); letter-spacing: 6px; }
 @media (max-height: 600px) { #shop .scene { height: calc(env(safe-area-inset-top) + 118px); overflow: hidden; } #shopArt { margin-top: -76px; } #shopSanta { width: 60px; height: 60px; } #cards button { min-height: 64px; padding: 6px 12px; } .hero { min-height: 0; } .hero p { display: none; } .stand { height: 96px; } #roomSanta { width: 92px; height: 92px; } #roomPal { width: 48px; height: 48px; } h1 { font-size: 30px; } #heroSanta { width: 130px; height: 130px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+#critNow { text-align: center; font-size: 13px; color: var(--gold); margin: 2px 0; }
