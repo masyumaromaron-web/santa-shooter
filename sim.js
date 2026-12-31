@@ -17,6 +17,7 @@
     bomb: { name: 'プレゼントばくだん', note: '群れの真ん中でばくはつ', cd: [1.8, 1.8, 1.7, 1.7, 1.5], n: [1, 1, 2, 2, 3], d: [34, 50, 44, 62, 66], r: [54, 60, 62, 70, 80] },
     beam: { name: 'オーロラビーム', note: 'たて一直線に焼きつくす', cd: [2.6, 2.5, 2.4, 2.3, 2.2], n: [1, 1, 1, 1, 2], d: [9, 13, 17, 21, 18], r: [13, 14, 16, 18, 18] },
     deer: { name: 'トナカイダッシュ', note: '敵に向かって走りぬける', cd: [1.6, 1.6, 1.5, 1.5, 1.3], n: [1, 2, 2, 3, 4], d: [26, 24, 34, 36, 42], r: [18, 18, 20, 20, 24] },
+    sack: { name: 'ぶんぶんふくろ', note: '近くの敵にだけ当たる。そのかわり、とても強い', cd: [.9, .85, .8, .75, .7], n: [1, 1, 1, 1, 1], d: [62, 90, 126, 170, 225], r: [84, 90, 96, 102, 110] },
   };
   // ---------- 合体わざ(配列は Lv1〜3) ----------
   // from の2つを両方 MIX_LV まで育てると選べる。もとの2つは消えて、武器のわくが1つ空く
@@ -27,6 +28,7 @@
     aurora: { name: 'オーロラベル', from: ['bell', 'beam'], note: '光の柱と、たまを消す大きな波', cd: [3.1, 3, 3], n: [2, 2, 2], d: [24, 28, 31], r: [16, 16, 17] },
     yuki: { name: '雪だるまロケット', from: ['snow', 'bomb'], note: '敵を追いかけて、大ばくはつ', cd: [1.1, 1.05, 1], n: [2, 2, 3], d: [86, 102, 88], r: [72, 75, 78] },
     ring: { name: 'ぐるぐるキャンディ', from: ['candy', 'bell'], note: 'まわりながら広がる。たまも少し消す', cd: [2.1, 2, 1.9], n: [6, 7, 8], d: [64, 74, 84], r: [20, 21, 23] },
+    spin: { name: 'トナカイ大回転', from: ['sack', 'deer'], note: 'まわりを走り続ける。近くの敵にだけ、とても強い', cd: [2, 2, 2], n: [4, 4, 5], d: [145, 168, 162], r: [24, 25, 26] },
   };
   const spec = (id) => WEAPONS[id] || FUSED[id], maxLv = (id) => (FUSED[id] ? 3 : 5);
   const ready = (S) => Object.keys(FUSED).filter((k) => FUSED[k].from.every((q) => (S.w[q] || 0) >= MIX_LV));
@@ -444,6 +446,11 @@
         add({ bomb: true, x0: p.x, y0: p.y, x1: best.x + (i ? (S.rand() - .5) * 30 : 0), y1: best.y + (best.v && best.type !== 'nut' ? best.v * .5 : 0), life: .5 + i * .1, r: 11, splash: r, burst: id === 'hanabi' ? 6 + l : 0 });
       }
     } else if (id === 'beam' || id === 'aurora') { S.beamT = .75; S.beamCd = 0; S.beamOf = { id, n, r, d }; if (id === 'aurora') add({ vx: 0, vy: -330, pierce: true, seen: {}, wave: true, from: p.y - 24, far: waveFar(S), r: 80 * big, wide: 80, d: d * 2.5 }); }
+    else if (id === 'sack') {
+      // 敵がとどく所に来るまで待って、左右交互にふり回す
+      if (!S.foes.some((e) => !e.gone && !e.fade && e.y > -10 && Math.hypot(e.x - p.x, e.y - p.y + 10) < r + e.r + 6)) { S.cd[id] = .05; return; }
+      S.side = -(S.side || -1); add({ swing: S.side, life: .26, seen: {}, y: p.y - 10 });
+    } else if (id === 'spin') { const life = w.cd[l] * (1 - .1 * (S.pas.cocoa || 0)); for (let i = 0; i < n; i++) add({ round: i * Math.PI * 2 / n, far2: 86 * big, die: life, pierce: true, seen: {} }); }
     else if (id === 'deer') {
       const skip = [];
       for (let i = 0; i < n; i++) { const e = near(S, p.x, p.y, skip) || near(S, p.x, p.y); if (e && e.type !== 'boss') skip.push(e.id); const x = p.x + (i - (n - 1) / 2) * 46, y = S.H + 20, a = e ? Math.atan2(e.y - y, e.x - x) : -Math.PI / 2; add({ x, y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, pierce: true, seen: {} }); }
@@ -471,23 +478,34 @@
       s.t += DT; S.src = s.id;
       if (s.bomb) { const u = s.t / s.life; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - Math.sin(u * Math.PI) * 46; if (u >= 1) { s.gone = true; blast(S, s.x1, s.y1, s.splash, s.d); const seen = {}; for (let i = 0; i < s.burst; i++) { const a = i * Math.PI * 2 / s.burst + s.x1; S.shots.push({ id: 'spark', d: s.d * .35, r: 7, t: 0, x: s.x1, y: s.y1, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, die: .5, pierce: true, seen }); } } continue; }
       if (s.die && s.t > s.die) { s.gone = true; continue; }
-      if (s.orbit !== undefined) {
+      if (s.swing) {
+        // ふくろが通りすぎた所にいる敵に、1ふりで1回ずつ当たる(頭の上を中心に、まわりの3分の2)
+        const u = Math.min(1, s.t / s.life), now = (u - .5) * 4.2; s.x = p.x; s.y = p.y - 10; s.a = -Math.PI / 2 + s.swing * now; if (s.t > s.life) s.gone = true;
+        for (const e of S.foes) {
+          const dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy); if (e.gone || e.fade || s.seen[e.id] || d > s.r + e.r) continue;
+          const a = s.swing * Math.atan2(dx, -dy), pad = Math.asin(Math.min(1, e.r / (d + 1))) + .15; // 真上が0
+          if (a - pad < now && a + pad > -2.1) { s.seen[e.id] = 1; hurt(S, e, s.d); }
+        }
+        continue;
+      }
+      if (s.round !== undefined) { const a = s.round + S.t * 6; s.x = p.x + Math.cos(a) * s.far2; s.y = p.y - 10 + Math.sin(a) * s.far2; s.a = a; }
+      else if (s.orbit !== undefined) {
         const R = 40 + s.t * 190, a = s.orbit + s.t * 3.4; s.x = p.x + Math.cos(a) * R; s.y = p.y - 10 + Math.sin(a) * R; if (R > 420) s.gone = true; if (R > waveFar(S)) s.wipe = false;
       } else if (s.home) {
         const e = near(S, s.x, s.y);
         if (e) { const a = Math.atan2(e.y - s.y, e.x - s.x), k = Math.min(1, DT * (3 + s.t * 10)); s.vx += (Math.cos(a) * s.home - s.vx) * k; s.vy += (Math.sin(a) * s.home - s.vy) * k; } else s.vy -= 300 * DT;
         if (s.t > 3) s.gone = true;
       } else if (s.back) { s.vy += 760 * DT; if (s.vy > 0) s.vx += (p.x - s.x) * 5 * DT; if (s.vy > 0 && s.y > p.y) s.gone = true; }
-      s.x += s.vx * DT; s.y += s.vy * DT;
+      if (s.round === undefined) { s.x += s.vx * DT; s.y += s.vy * DT; }
       if (s.far && s.from - s.y >= s.far) { s.gone = true; continue; }
-      if (s.orbit === undefined && (s.y < -50 || s.x < -60 || s.x > W + 60 || s.y > S.H + 60)) { s.gone = true; continue; }
+      if (s.orbit === undefined && s.round === undefined && (s.y < -50 || s.x < -60 || s.x > W + 60 || s.y > S.H + 60)) { s.gone = true; continue; }
       if (s.wave) for (const b of S.bullets) if (Math.abs(b.x - s.x) < s.wide && Math.abs(b.y - s.y) < 16) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); }
       if (s.wipe) for (const b of S.bullets) if (!b.gone && (b.x - s.x) ** 2 + (b.y - s.y) ** 2 < (b.r + s.r * .6) ** 2) { b.gone = true; S.ev.push({ k: 'erase', x: b.x, y: b.y }); }
       for (const e of S.foes) {
         if (e.gone || e.fade || e.y < -10) continue;
         const inside = s.wave ? Math.abs(e.x - s.x) < s.r + e.r && Math.abs(e.y - s.y) < 14 + e.r : (e.x - s.x) ** 2 + (e.y - s.y) ** 2 < (e.r + s.r) ** 2;
         if (!inside) continue;
-        if (s.pierce) { if (s.seen[e.id] > s.t) continue; s.seen[e.id] = s.back ? s.t + .3 : 99; hurt(S, e, s.d); } else { s.gone = true; if (s.splash) blast(S, s.x, s.y, s.splash, s.d); else hurt(S, e, s.d); break; }
+        if (s.pierce) { if (s.seen[e.id] > s.t) continue; s.seen[e.id] = s.back ? s.t + .3 : s.round !== undefined ? s.t + .5 : 99; hurt(S, e, s.d); } else { s.gone = true; if (s.splash) blast(S, s.x, s.y, s.splash, s.d); else hurt(S, e, s.d); break; }
       }
     }
   }

@@ -72,6 +72,10 @@
   };
   const glow = (c, x, y, r, col) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
   let look = 'red/red';
+  function jewel(c, main, light, dark, halo) {
+    rich = 0; glow(c, 50, 50, 54, halo); const d = 'M50 12L78 36 50 88 22 36z';
+    P(c, d, null, 21); P(c, d, main, 12, '#fff'); P(c, 'M50 12L78 36H22z', light, 0); P(c, 'M62 36H78L50 88z', dark, 0); P(c, 'M50 12L62 36H38z', '#fff', 0);
+  }
   const at = (c, name, x, y, s, rot) => { c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(s, s); c.translate(-50, -50); ART[name](c); c.restore(); };
   // サンタの後ろの、ふくろとプレゼント
   const SACK = (c) => {
@@ -273,7 +277,14 @@
     cape(c) { P(c, 'M30 20Q10 60 14 92q12-10 24 0 12-10 24 0 12-10 24 0 4-32-16-72z', '#e8333f', 5); P(c, 'M38 34q-6 30-4 46M62 34q6 30 4 46', null, 4, '#a51f30'); P(c, 'M28 14h44v14H28z', '#fff', 5); O(c, 50, 28, 9, '#ffd45e', 4); },
     cake(c) { P(c, 'M12 90V58h76v32z', '#ffd9b8', 5); P(c, 'M12 72h76v7H12z', '#ff8fae', 0); P(c, 'M8 58q0-12 12-12h60q12 0 12 12-6 14-14 2-7 12-14 0-7 12-14 0-7 12-14 0-7 12-14 0-8 12-14-2z', '#fff', 5); for (const [x, k] of [[30, '#7dffcf'], [50, '#ffd45e'], [70, '#7ad3ff']]) { P(c, `M${x} 46V28`, null, 10); P(c, `M${x} 46V28`, null, 5, k); O(c, x, 17, 5, '#ff9b3d', 3, 8); } ART.heart(c, 50, 74, 8, 3); },
     snack(c) { ART.cookie(c); },
+    // 近くの敵をなぐる、プレゼントのふくろ
+    sack(c) {
+      P(c, 'M40 26Q28 10 34 4q8 5 16 2 8 3 16-2 6 6-6 22z', '#e0aa6c', 4.5);
+      P(c, 'M38 28Q4 52 8 76q4 20 42 20t42-20Q96 52 62 28z', '#c98d52', 5); P(c, 'M34 40q-12 12-14 26M66 40q12 12 14 26M44 36l-3 10M57 36l3 10', null, 3, '#8a5a30');
+      star(c, 50, 68, 17, '#ffd45e', 4); P(c, 'M36 28q14 6 28 0', null, 11); P(c, 'M36 28q14 6 28 0', null, 6.5, '#e8333f');
+    },
     // 合体わざ
+    spin(c) { c.lineWidth = 11; c.strokeStyle = INK; c.beginPath(); c.arc(50, 50, 32, 0, 7); c.stroke(); c.lineWidth = 6; c.strokeStyle = '#ffd45e'; c.stroke(); at(c, 'sack', 50, 50, .42); for (const [x, y] of [[50, 17], [80, 66], [20, 66]]) at(c, 'deer', x, y, .36); },
     meteor(c) { P(c, 'M4 26Q30 30 50 48L42 62Q26 40 4 26zM22 4Q44 16 62 38L50 46Q42 22 22 4zM2 54q20 2 34 14l-4 10Q20 62 2 54z', '#7ad3ff', 4); star(c, 64, 64, 31, '#ffe27a', 5); star(c, 64, 64, 15, '#fff', 0); },
     hanabi(c) { for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, q = i % 2 ? 34 : 44; P(c, `M${50 + Math.cos(a) * 18} ${50 + Math.sin(a) * 18}L${50 + Math.cos(a) * q} ${50 + Math.sin(a) * q}`, null, 10); P(c, `M${50 + Math.cos(a) * 18} ${50 + Math.sin(a) * 18}L${50 + Math.cos(a) * q} ${50 + Math.sin(a) * q}`, null, 5.5, ['#ff5468', '#ffd45e', '#7dffcf'][i % 3]); } star(c, 50, 50, 21, '#fff3b8', 4); },
     parade(c) { at(c, 'deer', 30, 38, .56); at(c, 'deer', 70, 38, .56); at(c, 'candy', 50, 68, .6); },
@@ -298,8 +309,9 @@
     t_dice(c) { P(c, 'M50 6l40 20v46L50 94 10 72V26z', '#a566ea', 5); P(c, 'M10 26l40 20 40-20M50 46v48', null, 5); P(c, 'M12 28l38 18v44L12 71z', '#8b4fd0', 0); P(c, 'M10 26l40 20v48', null, 5); O(c, 50, 26, 7, '#fff', 0, 4.5); [[22, 44], [38, 76], [30, 60], [62, 58], [78, 72]].forEach(([x, y]) => O(c, x, y, 5, '#fff')); },
     t_angel(c) { P(c, 'M28 52Q4 48 4 24q14 2 18 8 0-10 8-12 6 14 4 26zM72 52q24-4 24-28-14 2-18 8 0-10-8-12-6 14-4 26z', '#fff', 4); c.save(); c.translate(17, 24); c.scale(.66, .66); ART.bell(c); c.restore(); c.lineWidth = 9; c.strokeStyle = INK; c.beginPath(); c.ellipse(50, 14, 17, 6, 0, 0, 7); c.stroke(); c.lineWidth = 4; c.strokeStyle = '#ffe27a'; c.stroke(); },
     heart(c, x, y, s, lw) { x = x || 50; y = y || 54; s = s || 38; P(c, `M${x} ${y + s * .85}Q${x - s * 1.4} ${y - s * .1} ${x - s * .85} ${y - s * .65}Q${x - s * .3} ${y - s} ${x} ${y - s * .3}Q${x + s * .3} ${y - s} ${x + s * .85} ${y - s * .65}Q${x + s * 1.4} ${y - s * .1} ${x} ${y + s * .85}Z`, '#ff5468', lw || 6); },
-    gem(c) { P(c, 'M50 8l32 30-32 54L18 38z', '#6be0ff', 7); P(c, 'M50 8L38 38l12 54M18 38h20L50 8M38 38h24', null, 4, '#d9f8ff'); },
-    gem2(c) { P(c, 'M50 8l32 30-32 54L18 38z', '#8df06a', 7); P(c, 'M50 8L38 38l12 54M18 38h20L50 8M38 38h24', null, 4, '#e6ffd9'); },
+    // 経験値の結晶: どの背景でも目立つように、後ろの光と白いふちをつける
+    gem(c) { jewel(c, '#12b8ff', '#b8f1ff', '#0a6fd6', 'rgba(120,230,255,.75)'); },
+    gem2(c) { jewel(c, '#3ddc4e', '#d4ffc4', '#12963a', 'rgba(150,255,140,.75)'); },
     shot(c) { O(c, 50, 50, 44, '#fff', 0); O(c, 50, 50, 38, '#ff2f7d', 9); O(c, 50, 50, 19, '#fff'); },
   };
   const cache = {};
