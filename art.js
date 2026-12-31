@@ -315,6 +315,16 @@
 // 敵の弾: 黒い影・赤い光・白いふち・赤い玉。どの背景でも同じように目立つ
     shot(c) { const g = c.createRadialGradient(50, 50, 26, 50, 50, 54); g.addColorStop(0, 'rgba(255,60,100,.8)'); g.addColorStop(1, 'rgba(255,60,100,0)'); O(c, 50, 50, 54, g); O(c, 50, 50, 31, '#2a0014'); O(c, 50, 50, 28.5, '#fff'); O(c, 50, 50, 22.5, '#ff1744'); O(c, 50, 50, 9.5, '#ffe95c'); },
   };
+  // ---------- お守り(木・銀・金のふくろに、しるしの絵) ----------
+  const CHARM = [['#a8703f', '#f0dcb4'], ['#a9bdd6', '#5a78b8'], ['#ffc531', '#d3202f']];
+  ART.charm = (c, sub) => {
+    const [rank, mark] = sub.split('-'), [col, trim] = CHARM[rank];
+    P(c, 'M50 24Q34 14 42 4q8-5 16 0 8 10-8 20', null, 7); P(c, 'M50 24Q34 14 42 4q8-5 16 0 8 10-8 20', null, 3.5, trim);
+    P(c, 'M32 18h36l14 16v56q0 6-6 6H24q-6 0-6-6V34z', col, 5); P(c, 'M26 38v50h48V38', null, 2.4, trim); P(c, 'M30 25h40', null, 9); P(c, 'M30 25h40', null, 4.6, trim); O(c, 50, 25, 5, trim, 3);
+    O(c, 50, 63, 21, '#fff8e6', 3); at(c, mark, 50, 63, mark === 'gem' ? .36 : .32);
+  };
+  // ガチャのくつ下(だんろにつるす)
+  ART.bigsock = (c) => { P(c, 'M44 10Q40-2 50 2q8 4 2 10', null, 6); P(c, 'M44 10Q40-2 50 2q8 4 2 10', null, 3, '#ffd45e'); P(c, 'M34 22h34v34q0 38-38 38-22 0-22-17 0-15 26-19z', '#e8333f', 5); P(c, 'M9 72q10-4 16 6t-2 16Q7 90 9 72z', '#2f8f57', 0); P(c, 'M34 44h34M33 54h34', null, 4, '#fff'); P(c, 'M28 9h46v18H28z', '#fff', 5); star(c, 46, 74, 10, '#ffd45e', 3); };
   const cache = {};
   /** 絵を、画面の細かさに合わせて1度だけ描いておく。 */
   function sprite(name, size, scale, white) {

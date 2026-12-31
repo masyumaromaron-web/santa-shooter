@@ -61,8 +61,39 @@
     cape: { name: '勇気のマント', note: 'ハートが2つ以下の時、こうげきの強さ', val: (l) => '+' + 30 * l + '%' },
     cake: { name: 'お祝いケーキ', note: '敵をたくさんたおすとハートが1つ回復。必要な数', every: [120, 90, 70], val: (l) => (l ? [120, 90, 70][l - 1] + '体' : 'なし') },
   };
+  // ---------- お守り(ガチャで集めて、1つだけ付ける) ----------
+  // rank: 0=木 1=銀 2=金。同じお守りが出るとレベルが上がる(Lv5まで)。効果はどれも小さい
+  const CHARM_LV = 5, charm = (rank, name, add, text) => ({ rank, name, v: (lv) => +(add * lv).toFixed(2), text });
+  const CHARMS = {
+    magnet: charm(0, '集めるお守り', 3, (v) => '結晶を集める広さ +' + v + '%'),
+    power: charm(0, '力のお守り', 1, (v) => 'こうげきの強さ +' + v + '%'),
+    gift: charm(0, 'プレゼントのお守り', 2, (v) => 'もらえるプレゼント +' + v + '%'),
+    mob: charm(0, 'たいじのお守り', 1.5, (v) => 'ボスではない敵へのこうげき +' + v + '%'),
+    boss: charm(1, 'いどむお守り', 3, (v) => 'ボスへのこうげき +' + v + '%'),
+    luck: charm(1, '幸運のお守り', 1, (v) => 'クリティカル率 +' + v + '%'),
+    calm: charm(1, 'のんびりお守り', 2, (v) => '敵のたまの速さ -' + v + '%'),
+    xp: charm(1, '学びのお守り', 2, (v) => '経験値 +' + v + '%'),
+    guard: charm(2, '守りのお守り', .2, (v) => 'ダメージの後、守られる時間 +' + v + '秒'),
+    rest: charm(2, '元気のお守り', 12, (v) => 'ボスが来る時、' + v + '%でハートが1つ回復'),
+    aim: charm(2, 'ねらいのお守り', .08, (v) => 'クリティカルの強さ +' + v + '倍'),
+    mix: charm(2, '合体のお守り', 3, (v) => '合体わざの強さ +' + v + '%'),
+  };
+  const RATE = [70, 25, 5], CEIL = 20, PULL = 40, BACK = 20; // 出る割合(%)、天井、1回のプレゼント、Lv5の物が出た時に返す数
+  /** ガチャを1回引く。bag = { own: {お守り: Lv}, n: 金が出てから引いた数 } を書きかえる。CEIL 回目は必ず金。 */
+  function draw(bag, rand) {
+    bag.n++;
+    const sure = bag.n >= CEIL, q = rand() * 100, rank = sure || q < RATE[2] ? 2 : q < RATE[2] + RATE[1] ? 1 : 0;
+    let list = Object.keys(CHARMS).filter((id) => CHARMS[id].rank === rank);
+    // 天井では、まだ持っていない物、次に育ちきっていない物を先に出す
+    if (sure) list = [list.filter((id) => !bag.own[id]), list.filter((id) => bag.own[id] < CHARM_LV), list].find((l) => l.length);
+    const id = list[Math.floor(rand() * list.length)], old = bag.own[id] || 0;
+    if (rank === 2) bag.n = 0;
+    bag.own[id] = Math.min(CHARM_LV, old + 1);
+    return { id, rank, isNew: !old, lv: bag.own[id], back: old >= CHARM_LV ? BACK : 0 };
+  }
+  const luckOf = (S, id) => (S.charm && S.charm.id === id ? S.charm.v : 0);
   /** クリティカルの出やすさ(0〜1)と、何倍になるか。 */
-  const critRate = (S) => .05 + .1 * (S.pas.clover || 0), critPower = (S) => 2 + .3 * (S.pas.hammer || 0);
+  const critRate = (S) => .05 + .1 * (S.pas.clover || 0) + .01 * luckOf(S, 'luck'), critPower = (S) => 2 + .3 * (S.pas.hammer || 0) + luckOf(S, 'aim');
   const LABEL = { cd: '待ち時間', n: '数', d: '強さ', r: '大きさ' };
   /** 何がどれだけ変わるかを、数字で書く。 */
   function describe(id, lv) {
@@ -141,18 +172,19 @@
     angel: { name: '復活のベル', cost: [1000], text: () => 'ハートがなくなっても、1回だけ復活' },
   };
   /** 1回遊んでもらえるプレゼントの数。負けても、倒した分はもらえる。途中でやめたら、その7割。 */
-  const reward = (S) => Math.floor((S.kills / 8 + (S.state === 'win' ? 10 + Math.min(20, S.stage) * 2 + Math.max(0, S.stage - 20) * .5 : 0)) * (S.state === 'play' ? 49 : 70) / 100);
+  const reward = (S) => Math.floor((S.kills / 8 + (S.state === 'win' ? 10 + Math.min(20, S.stage) * 2 + Math.max(0, S.stage - 20) * .5 : 0)) * (S.state === 'play' ? 49 : 70) / 100 * (1 + luckOf(S, 'gift') / 100));
 
   function create(stage, opt) {
     opt = opt || {};
+    const lucky = CHARMS[opt.charm] ? { id: opt.charm, v: CHARMS[opt.charm].v(clamp(opt.charmLv || 1, 1, CHARM_LV)) } : null, extra = (id) => (lucky && lucky.id === id ? lucky.v : 0);
     const easy = !!opt.easy, H = clamp(opt.H || 640, 480, 800), up = opt.up || {}, d = level(stage), hearts = (easy ? 9 : stage >= 8 ? 4 : 5) + (up.heart || 0);
     return {
       stage, d, easy, W, H, t: 0, rand: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed), luck: rng(opt.seed === undefined ? (Math.random() * 1e9) | 0 : opt.seed + 977), fed: 0, plan: plan(stage), next: 0, state: 'play',
       p: { x: W / 2, y: H - 110, tx: W / 2, ty: H - 110, hp: hearts, max: hearts, inv: 1, shield: 0, shieldCd: 0 },
       foes: [], shots: [], bullets: [], gems: [], beams: [], lasers: [], ev: [],
-      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: up.dice || 0, dice: up.dice || 0, choices: null, boss: null, hits: 0, kills: 0, free: stage >= 8 ? 2 : 1, id: 1,
+      w: { star: 1 }, pas: {}, cd: {}, xp: 0, need: 5, lv: 1, rerolls: up.dice || 0, dice: up.dice || 0, choices: null, boss: null, hits: 0, kills: 0, free: 1, id: 1,
       tally: {}, mixed: [], pal: PALS[opt.pal] ? { id: opt.pal, v: PALS[opt.pal].v(clamp(opt.palLv || 1, 1, 10)), x: W / 2 - 34, y: H - 92, cd: 3 } : null,
-      power: 1 + .01 * (up.power || 0), magnet: 1 + .05 * (up.magnet || 0), angel: up.angel || 0,
+      charm: lucky, power: 1 + .01 * ((up.power || 0) + extra('power')), magnet: 1 + .05 * (up.magnet || 0) + .01 * extra('magnet'), angel: up.angel || 0,
       oni: stage >= 8 ? Math.min(1, (stage - 7) / 13) : 0, // おにの強さ 0〜1
       soft: soft(stage), bulletV: (soft(stage) ? 172 + (stage - 40) * .6 : 100 + d * 4) * (easy ? .68 : 1), hpK: (1 + (d - 1) * .075 + Math.max(0, d - 7) * .05) * (easy ? .7 : 1), beamT: 0, heart: false,
     };
@@ -323,6 +355,7 @@
   // ---------- ボス ----------
   function spawnBoss(S) {
     const kind = bossOf(S.stage), hp = 4600 * S.hpK * (1 + S.d * .06) * (S.stage > 20 ? .88 : 1);
+    if (luckOf(S, 'rest') && S.p.hp < S.p.max && S.luck() * 100 < luckOf(S, 'rest')) { S.p.hp++; S.ev.push({ k: 'heart' }); }
     S.bossAt = S.t; S.boss = { id: S.id++, type: 'boss', kind, name: BOSSES[kind].name, x: W / 2, y: -70, r: 44, hp, max: hp, t: 0, hit: 0, n: -1, pt: 2.2, rest: true, cd: 0, gem: 0 };
     S.foes.push(S.boss); S.ev.push({ k: 'boss' });
   }
@@ -397,6 +430,7 @@
   // ---------- こうげき ----------
   function hurt(S, e, d) {
     if (e.gone || e.y < -10 || (e.type === 'drop' && e.t < .15) || e.fade) return;
+    d *= 1 + .01 * (luckOf(S, e.type === 'boss' ? 'boss' : 'mob') + (FUSED[S.src] || S.src === 'spark' ? luckOf(S, 'mix') : 0));
     d *= S.power * (S.p.hp <= 2 ? 1 + .3 * (S.pas.cape || 0) : 1);
     const crit = S.luck() < critRate(S); if (crit) { d *= critPower(S); S.crits = (S.crits || 0) + 1; S.ev.push({ k: 'crit', x: e.x, y: e.y - e.r, d }); }
     e.hp -= d; e.hit = .08; S.ev.push({ k: 'hit', x: e.x, y: e.y });
@@ -527,7 +561,7 @@
   function damage(S) {
     const p = S.p;
     if (p.inv > 0 || S.state !== 'play') return;
-    if (p.shield) { p.shield = 0; p.shieldCd = PASSIVES.scarf.cd[S.pas.scarf - 1]; p.inv = 1.2; S.ev.push({ k: 'shield', x: p.x, y: p.y }); } else { p.hp--; S.hits++; p.inv = 1.6; S.ev.push({ k: 'ouch', x: p.x, y: p.y }); }
+    if (p.shield) { p.shield = 0; p.shieldCd = PASSIVES.scarf.cd[S.pas.scarf - 1]; p.inv = 1.2; S.ev.push({ k: 'shield', x: p.x, y: p.y }); } else { p.hp--; S.hits++; p.inv = 1.6 + luckOf(S, 'guard'); S.ev.push({ k: 'ouch', x: p.x, y: p.y }); }
     // 当たったあとに続けて当たらないよう、まわりの弾を消す
     S.bullets = S.bullets.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) > 100);
     if (p.hp <= 0 && S.angel) { S.angel--; p.hp = 2; p.inv = 3; S.bullets = []; S.ev.push({ k: 'angel', x: p.x, y: p.y }); }
@@ -558,7 +592,7 @@
     weapons(S); helper(S);
     if (S.state !== 'play') return;
     for (const e of S.foes) if (!e.gone && !e.fade && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (e.r * .8 + 5) ** 2) damage(S);
-    const lull = 1 - .07 * (S.pas.lullaby || 0);
+    const lull = 1 - .07 * (S.pas.lullaby || 0) - .01 * luckOf(S, 'calm');
     for (const b of S.bullets) {
       b.x += b.vx * DT * lull; b.y += b.vy * DT * lull;
       if (b.split && (b.split -= DT * lull) <= 0 && !b.gone) { b.split = 0; if (Math.hypot(b.x - p.x, b.y - p.y) > 90) { b.gone = true; for (let i = 0; i < 6; i++) shoot(S, b.x, b.y, i * Math.PI / 3 + .3, S.bulletV * .75, 6); continue; } }
@@ -574,7 +608,7 @@
       const d = Math.hypot(p.x - g.x, p.y - g.y);
       if (d < 22) {
         g.gone = true;
-        if (g.heart) { p.hp = Math.min(p.max, p.hp + 1); S.ev.push({ k: 'heart' }); } else { S.xp += g.v; S.ev.push({ k: 'gem' }); }
+        if (g.heart) { p.hp = Math.min(p.max, p.hp + 1); S.ev.push({ k: 'heart' }); } else { S.xp += g.v * (1 + luckOf(S, 'xp') / 100); S.ev.push({ k: 'gem' }); }
       } else if (d < reach || g.pull || S.clear) { g.pull = true; const v = 460 * DT / d; g.x += (p.x - g.x) * v; g.y += (p.y - g.y) * v; } else g.y += 62 * DT;
       if (g.y > S.H + 20) g.gone = true;
     }
@@ -583,6 +617,6 @@
     if (S.state === 'play' && S.xp >= S.need) { S.xp -= S.need; S.lv++; S.need = Math.round(5 + S.lv * 2.2); S.state = 'choose'; roll(S); S.ev.push({ k: 'level' }); }
   }
 
-  const api = { W, DT, STAGES, LENGTH, WEAPONS, FUSED, MIX_LV, PALS, FOES, PASSIVES, critRate, critPower, maxLv, ready, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, bossOf, plan, rng };
+  const api = { CHARMS, CHARM_LV, RATE, CEIL, PULL, draw, W, DT, STAGES, LENGTH, WEAPONS, FUSED, MIX_LV, PALS, FOES, PASSIVES, critRate, critPower, maxLv, ready, BOSSES, SHOP, reward, create, step, choose, reroll, roll, describe, rank, bossOf, plan, rng };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(this);

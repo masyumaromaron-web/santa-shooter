@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="空飛ぶサンタ">
-<link rel="stylesheet" href="style.css?v=92b85278">
+<link rel="stylesheet" href="style.css?v=69c8c37e">
 </head>
 <body>
 <div id="stagebox">
@@ -29,7 +29,7 @@
     <div class="top"><span></span><button class="round" data-open="settings" aria-label="設定">⚙︎</button></div>
     <div class="hero"><canvas id="heroSanta" aria-hidden="true"></canvas><h1>空飛ぶサンタ</h1><p>プレゼントを守って、夜空を飛びぬけろ！</p></div>
     <button class="primary" id="go"></button>
-    <div class="pair"><button id="toStages">ステージを選ぶ</button><button id="toShop"></button><button id="toRoom"></button><button id="toBook"></button></div>
+    <div class="pair"><button id="toStages">ステージを選ぶ</button><button id="toShop"></button><button id="toRoom"></button><button id="toBook"></button><button id="toLuck"></button></div>
     <label class="mode"><span>やさしいモード<small>ハートが増えて、敵のたまがゆっくりになる</small></span><input type="checkbox" data-set="easy"></label>
   </main>
 
@@ -47,7 +47,7 @@
     <div class="scene"><canvas id="shopArt" aria-hidden="true"></canvas><canvas id="shopSanta" aria-hidden="true"></canvas>
       <div class="top"><button class="round" id="shopBack" aria-label="もどる">←</button><h2>サンタの工場</h2><span class="pill" id="gifts" role="status"></span></div></div>
     <div id="goods"></div>
-    <label class="mode"><span>工場の強化を使う<small>うまさだけで遊びたい時は切る</small></span><input type="checkbox" data-set="boost"></label>
+    <label class="mode"><span>工場の強化とお守りを使う<small>うまさだけで遊びたい時は切る</small></span><input type="checkbox" data-set="boost"></label>
   </main>
 
   <main id="room" class="screen plain" hidden>
@@ -55,6 +55,13 @@
     <div class="stand"><canvas id="roomSanta" aria-hidden="true"></canvas><canvas id="roomPal" aria-hidden="true"></canvas></div>
     <div class="tabs" id="roomTabs"></div>
     <div class="list" id="roomList"></div>
+  </main>
+
+  <main id="luck" class="screen plain" hidden>
+    <div class="top"><button class="round" id="luckBack" aria-label="もどる">←</button><h2>お守りガチャ</h2><span class="pill" id="luckGifts" role="status"></span></div>
+    <div class="machine"><canvas id="luckArt" aria-hidden="true"></canvas><div><button class="primary" id="pull"></button><p id="ceil"></p><small id="rates"></small></div></div>
+    <p class="hint" id="luckHint"></p>
+    <div class="list" id="luckList"></div>
   </main>
 
   <main id="book" class="screen plain" hidden>
@@ -68,6 +75,15 @@
   <h2 id="pickTitle">スキルを選ぼう</h2>
   <div id="cards"></div>
   <button class="quiet" id="reroll"></button>
+</dialog>
+<dialog id="drawn">
+  <canvas id="drawnArt" aria-hidden="true"></canvas>
+  <p class="rank" id="drawnRank"></p>
+  <h2 id="drawnName"></h2>
+  <p id="drawnNote"></p>
+  <p id="drawnText"></p>
+  <button class="primary" id="drawnWear">付ける</button>
+  <button class="quiet" data-close>閉じる</button>
 </dialog>
 <dialog id="paused">
   <h2>一休み</h2>
@@ -95,10 +111,10 @@
   <button class="quiet" id="toList">ステージを選ぶ</button>
 </dialog>
 
-<script src="sim.js?v=92b85278"></script>
-<script src="art.js?v=92b85278"></script>
-<script src="sound.js?v=92b85278"></script>
-<script src="game.js?v=92b85278"></script>
+<script src="sim.js?v=69c8c37e"></script>
+<script src="art.js?v=69c8c37e"></script>
+<script src="sound.js?v=69c8c37e"></script>
+<script src="game.js?v=69c8c37e"></script>
 <script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

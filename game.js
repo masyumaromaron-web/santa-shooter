@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), W = Sim.W;
-  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false, boost: true }, seen: false, last: 0, gifts: null, up: {}, pal: '', pals: {}, suit: 'red', sled: 'red', book: null, mix: {}, known: 0 };
+  const KEY = 'santa-sky-1', store = { rec: {}, set: { bgm: true, se: true, easy: false, boost: true }, seen: false, last: 0, gifts: null, up: {}, pal: '', pals: {}, suit: 'red', sled: 'red', book: null, mix: {}, known: 0, charms: {}, charm: '', pity: 0, day: '' };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(store, o, { set: Object.assign(store.set, o.set) }); } catch (e) { /* こわれていたら最初から */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 保存できなくても遊べる */ } };
   // 工場ができる前にクリアしていた分は、星1つにつき10こ
@@ -46,12 +46,12 @@
   const flakes = Array.from({ length: 34 }, () => ({ x: Math.random() * W, y: Math.random() * 800, r: 1 + Math.random() * 1.8, v: 30 + Math.random() * 50 }));
   const open = () => document.querySelector('dialog[open]');
   function show(name) {
-    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('shop').hidden = name !== 'shop'; $('room').hidden = name !== 'room'; $('book').hidden = name !== 'book'; $('hud').hidden = name !== 'play';
+    screen = name; $('home').hidden = name !== 'home'; $('stages').hidden = name !== 'stages'; $('shop').hidden = name !== 'shop'; $('room').hidden = name !== 'room'; $('book').hidden = name !== 'book'; $('luck').hidden = name !== 'luck'; $('hud').hidden = name !== 'play';
     if (name !== 'play') { S = null; $('message').hidden = $('guide').hidden = true; Sound.bgm(false); }
-    if (name === 'home') home(); if (name === 'stages') stages(); if (name === 'shop') shop(); if (name === 'room') room(); if (name === 'book') book();
+    if (name === 'home') home(); if (name === 'stages') stages(); if (name === 'shop') shop(); if (name === 'room') room(); if (name === 'book') book(); if (name === 'luck') luck();
   }
   const nextStage = () => { for (let i = 1; i <= Sim.STAGES; i++) if (!store.rec[recKey(i)]) return i; return Sim.STAGES; };
-  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); $('toShop').replaceChildren(icon('bomb', 24), 'サンタの工場', giftTag()); $('toRoom').replaceChildren(icon(store.pal ? 'p_' + store.pal : 'p_yukio', 26), '仲間と着がえ'); $('toRoom').className = news() ? 'can' : ''; $('toBook').replaceChildren(icon('soot', 26), '図かん'); }
+  function home() { const n = nextStage(); $('go').textContent = '出発！ ステージ ' + n; $('go').onclick = () => start(n); $('toShop').replaceChildren(icon('bomb', 24), 'サンタの工場', giftTag()); $('toRoom').replaceChildren(icon(store.pal ? 'p_' + store.pal : 'p_yukio', 26), '仲間と着がえ'); $('toRoom').className = news() ? 'can' : ''; $('toBook').replaceChildren(icon('soot', 26), '図かん'); $('toLuck').replaceChildren(icon('bigsock', 26), 'お守りガチャ'); if (freePull()) { const e = document.createElement('em'); e.textContent = '今日はただ'; $('toLuck').append(e); } }
   function dress() { Art.setLook(store.suit, store.sled); paintTo($('heroSanta'), 'santa', 180); paintTo($('mapSanta'), 'santa', 64); paintTo($('shopSanta'), 'santa', 84); }
   // ---------- 工場 ----------
   const giftTag = () => { const e = document.createElement('em'); e.textContent = store.gifts; return e; };
@@ -106,6 +106,38 @@
     }
     box.scrollTop = y;
   }
+  // ---------- お守りガチャ(使うのはゲームの中のプレゼントだけ) ----------
+  const GRADE = ['木', '銀', '金'], MARK = { magnet: 'gem', power: 't_power', gift: 'bomb', mob: 'soot', boss: 'fire', luck: 'clover', calm: 'lullaby', xp: 'star', guard: 'scarf', rest: 'heart', aim: 'lens', mix: 'hanabi' };
+  const charmArt = (id) => 'charm:' + Sim.CHARMS[id].rank + '-' + MARK[id];
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const freePull = () => store.day !== today();
+  let luckFrom = 'home';
+  const toLuck = () => { luckFrom = screen; show('luck'); };
+  function luck() {
+    const free = freePull(), b = $('pull'), box = $('luckList'), y = box.scrollTop;
+    $('luckGifts').replaceChildren(icon('bomb', 24), String(store.gifts)); paintTo($('luckArt'), 'bigsock', 116);
+    if (free) b.textContent = '今日の1回 ただで引く'; else b.replaceChildren(icon('bomb', 24), Sim.PULL + 'こで引く'); b.disabled = !free && store.gifts < Sim.PULL;
+    $('ceil').textContent = 'あと' + (Sim.CEIL - store.pity) + '回までに、必ず金が出る';
+    $('rates').textContent = '出る割合: ' + GRADE.map((g, i) => g + Sim.RATE[i] + '%').join('・');
+    $('luckHint').textContent = 'お守りは1つだけ付けられる(' + Object.keys(store.charms).length + ' / ' + Object.keys(Sim.CHARMS).length + ')';
+    box.replaceChildren(...Object.keys(Sim.CHARMS).map((id) => {
+      const it = Sim.CHARMS[id], lv = store.charms[id] || 0, on = store.charm === id, d = document.createElement('button'), t = document.createElement('span'); d.dataset.id = id; d.disabled = !lv; d.setAttribute('aria-pressed', on);
+      t.innerHTML = '<b><span class="rank c' + it.rank + '">' + GRADE[it.rank] + '</span>' + it.name + (lv ? '<em>Lv' + lv + (lv >= Sim.CHARM_LV ? ' 完成' : '') + '</em>' : '') + '</b><small>' + it.text(it.v(lv || 1)) + '</small>' + (on ? '<small class="count">付けている(おすと外す)</small>' : lv ? '' : '<small>まだ持っていない</small>');
+      d.append(iconOf(charmArt(id), 60, !lv), t); d.onclick = () => { store.charm = on ? '' : id; save(); Sound.wake(); Sound.se('pick'); luck(); }; return d;
+    })); box.scrollTop = y;
+  }
+  $('pull').onclick = () => {
+    if ($('drawn').open || (!freePull() && store.gifts < Sim.PULL)) return;
+    // 先に記録してから見せるので、途中で閉じても、引いた物はなくならない
+    if (freePull()) store.day = today(); else store.gifts -= Sim.PULL;
+    const bag = { own: store.charms, n: store.pity }, g = Sim.draw(bag, Math.random), it = Sim.CHARMS[g.id]; store.pity = bag.n; store.gifts += g.back; save();
+    Sound.wake(); Sound.se(g.rank === 2 ? 'win' : g.rank ? 'level' : 'heart'); const a = $('luckArt'); a.className = ''; void a.offsetWidth; a.className = 'pulled'; luck();
+    paintTo($('drawnArt'), charmArt(g.id), 150); $('drawn').className = 'g' + g.rank; $('drawnRank').className = 'rank c' + g.rank; $('drawnRank').textContent = GRADE[g.rank] + 'のお守り'; $('drawnName').textContent = it.name; $('drawnNote').textContent = it.text(it.v(g.lv));
+    $('drawnText').textContent = g.isNew ? '新しいお守り！' : g.back ? 'もう完成しているので、プレゼントを' + g.back + 'こ返すよ' : 'レベルアップ！ Lv' + (g.lv - 1) + '→' + g.lv;
+    $('drawnWear').hidden = store.charm === g.id; $('drawnWear').onclick = () => { store.charm = g.id; save(); Sound.se('pick'); $('drawn').close(); luck(); };
+    $('drawn').showModal();
+  };
+  $('luckBack').onclick = () => show(luckFrom); $('toLuck').onclick = () => { Sound.wake(); toLuck(); };
   // ---------- 図かん ----------
   const FOE_INFO = {
     soot: ['すすぼうず', '横に並んで下りてくる。すき間を通ろう'], bat: ['氷こうもり', '左右にゆれながら飛ぶ'], snowman: ['おこった雪だるま', '止まって、サンタをねらってうつ'], rocket: ['いたずらロケット', '光った所に、まっすぐ落ちてくる'], nut: ['くるみわり兵', '横に歩きながら、下にうつ'], box: ['びっくりプレゼント', 'かたい。たおすとハートが出ることも'],
@@ -181,7 +213,7 @@
   function start(n) {
     Sound.wake(); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     bank(); show('play'); resize();
-    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {}, pal: store.pal, palLv: store.pals[store.pal] }); parts = []; rings = []; crits = []; ending = 0; left = 0; finger = null; shown = {};
+    S = Sim.create(n, { easy: store.set.easy, H, up: store.set.boost ? store.up : {}, charm: store.set.boost ? store.charm : '', charmLv: store.charms[store.charm], pal: store.pal, palLv: store.pals[store.pal] }); parts = []; rings = []; crits = []; ending = 0; left = 0; finger = null; shown = {};
     $('guide').hidden = store.seen; store.last = n; setTimeout(() => { $('guide').hidden = true; }, 9000); say('ステージ ' + n, 1500); Sound.bgm(true); save();
   }
   let sayT;
